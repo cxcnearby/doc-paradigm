@@ -177,11 +177,12 @@ body { min-height: 100vh; }
   color: #0f3d2e;
 }
 
-.markdown { line-height: 1.55; }
+.markdown { line-height: 1.55; overflow-x: auto; }
 .markdown pre { overflow: auto; background: #f6f3ee; padding: 10px; border-radius: 6px; }
 .markdown code { font-family: var(--mono); font-size: 0.86em; }
 .markdown table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
-.markdown th, .markdown td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+.markdown th, .markdown td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; text-align: left; overflow-wrap: break-word; }
+.markdown th { background: #f7f1e6; font-weight: 650; }
 .markdown a { color: var(--link); }
 .markdown a.out-of-map { color: var(--muted); }
 .markdown a.cite-read, .markdown a.cite-follow, .markdown a.cite-read-follow { font-weight: 700; }
