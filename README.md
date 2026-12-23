@@ -1,1 +1,23 @@
 # doc-paradigm
+
+DeepSeek Harness 文档体系地图。页面展示该仓库里约束编码代理改代码、改文档的项目开发文档，而不是产品运行手册。
+
+标本提交：`9e7a0955611d0ce6ad198b8b750cbb90ee1d120b`（`deepseek-ai/deepseek-harness` `master`）。
+
+## 本地打开
+
+在仓库根目录启动静态服务：
+
+```sh
+python3 -m http.server 8765
+```
+
+浏览器访问 [http://127.0.0.1:8765/](http://127.0.0.1:8765/)。
+
+## 重建数据
+
+需要本机有标本检出，默认路径 `/tmp/study/deepseek-harness`：
+
+```sh
+python3 tools/build_map.py
+```

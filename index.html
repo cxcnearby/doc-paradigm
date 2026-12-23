@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepSeek Harness 文档体系地图</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>DeepSeek Harness 文档体系地图</h1>
+      <p class="lede">研究对象是这个仓库如何用文档约束改代码、改文档的编码代理。页面按文件夹展示约束与项目开发文档，并标出文内的阅读、遵循与链接关系。</p>
+    </div>
+    <dl class="meta" id="specimen-meta"></dl>
+  </header>
+
+  <p class="scope" id="scope-note"></p>
+
+  <div class="layout">
+    <aside class="tree-pane">
+      <label class="search-label" for="tree-search">筛选路径或标题</label>
+      <input id="tree-search" type="search" placeholder="例如 AGENTS.md、notes、skill" autocomplete="off">
+      <nav id="tree" aria-label="文档文件夹"></nav>
+    </aside>
+
+    <main class="doc-pane">
+      <div id="empty-state" class="empty">
+        <p>从左侧文件夹打开一份文档。点击文中的地图内链接，或右侧的出站引用，会跳到目标文档。</p>
+      </div>
+      <article id="doc-view" hidden>
+        <header class="doc-head">
+          <p class="path" id="doc-path"></p>
+          <h2 id="doc-title"></h2>
+          <p class="kind" id="doc-kind"></p>
+          <p class="body-note" id="doc-body-note" hidden></p>
+        </header>
+        <section class="summary" aria-labelledby="summary-heading">
+          <h3 id="summary-heading">中文摘要</h3>
+          <div id="doc-summary"></div>
+        </section>
+        <section class="content" aria-labelledby="content-heading">
+          <h3 id="content-heading">文档内容</h3>
+          <div id="doc-content" class="markdown"></div>
+        </section>
+      </article>
+    </main>
+
+    <aside class="refs-pane">
+      <section>
+        <h3>出站引用</h3>
+        <p class="hint">本文要求阅读、遵循或链接到的目标。</p>
+        <ul id="outbound"></ul>
+      </section>
+      <section>
+        <h3>入站引用</h3>
+        <p class="hint">地图内其他文档指向本文的链接。</p>
+        <ul id="inbound"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <script src="vendor/marked.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

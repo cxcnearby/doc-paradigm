@@ -1,0 +1,292 @@
+{
+  "README.md": {
+    "purpose": "人类读者的仓库入口。说明产品是什么、如何运行，并把编码代理明确赶到 AGENTS.md。",
+    "routing": "Development 一节指向 docs/development.md 与 docs/architecture.md；末句写 For agents, follow AGENTS.md。它本身不承担 standing orders。",
+    "role": "代理改代码时不应把本页当规则源。改人类入口或运行说明时才更新本页；约束仍以 AGENTS.md 链为准。"
+  },
+  "AGENTS.md": {
+    "purpose": "仓库根 standing orders。每次会话都需要的短规则，并作为索引把读者送到各事实的家。",
+    "routing": "开篇要求改 packages/ 前读 docs/architecture.md，写文档遵循 docs/AGENTS.md，写代码遵循 docs/core-guidelines/README.md，改特定表面前读 docs/defensive-patterns/README.md。Conventions 大量使用一行规则加链接，指向 testing、skills、Agent Notes、子系统相关文档。文末声明 CLAUDE.md 在根与 packages/ 是指向本文件的符号链接。",
+    "role": "代理改代码或改文档时的常驻入口。规则要求自洽并链到高层文档；可压缩则压缩，必要时提高 verify-doc-budgets 上限。它不展开理由、类型或单包细节。"
+  },
+  "CLAUDE.md": {
+    "purpose": "根 AGENTS.md 的符号链接别名，供按 CLAUDE.md 发现指令的工具加载同一内容。",
+    "routing": "目标是同目录 AGENTS.md。根 AGENTS.md 写明：CLAUDE.md symlinks AGENTS.md at root and packages/；应编辑真实文件。",
+    "role": "改约束时编辑 AGENTS.md，不要另写一份 CLAUDE.md 正文。docs/i18n/README.md 把这类指令符号链接排除在双语配对之外。"
+  },
+  "docs/AGENTS.md": {
+    "purpose": "文档标准本身：文档结构、Markdown 层级、写作规则、词数预算和 slop checklist。",
+    "routing": "指向 dsh-doc-writing、dsh-prose-standard、归档的 doc-tiers Agent Note、Agent Notes README、architecture、subsystems、defensive-patterns、core-guidelines、cookbook、development、i18n 合同。分层表规定每类事实的唯一归属。",
+    "role": "代理改任何文档时加载。先定位层级与允许细节，再写；超预算时按 relocate → condense → raise。改代码若触及文档，也要按这里的 current-state、一事一处和双语配对规则更新。"
+  },
+  "docs/architecture.md": {
+    "purpose": "跨包行为地图：Cordis 组合、profile/bundle、核心包、循环、seam、扩展点。改 packages/ 前必读。",
+    "routing": "不熟悉 Cordis 时指向 cordis-primer 或 tutorial。Where new behavior goes 表把目标映射到机制，并链到 extension cookbook 与若干 subsystem 页。类型定义不放这里。",
+    "role": "代理改 packages/ 时先读本页，再下钻 subsystem 与包 README。改 agent-loop 必须同步更新本页。它是有序地图，不是类型手册或决策史。"
+  },
+  "docs/testing.md": {
+    "purpose": "测试政策：各测试层级、真实入口路径、快照义务，以及怎样让绿灯仍然有意义。",
+    "routing": "命令指向根 AGENTS.md。细节链到 snapshots/AGENTS.md、benchmarks/AGENTS.md、dsh-ci-test-reliability、development.md 的 TypeScript 布局、cookbook 的 session format 版本步骤。",
+    "role": "代理改行为、生命周期或用户可见输出时，按本页选择证据层级。非平凡的模型或产品可见变更要在同一 PR 更新无密钥 recorded-session snapshot。"
+  },
+  "docs/development.md": {
+    "purpose": "贡献者设置教程与日常工作流参考：前置条件、仓库布局、TypeScript 工程布局、CI 摘要。",
+    "routing": "设计理由与实现细节留给所链 Agent Notes 与 scripts。docs/AGENTS.md 把它列为双语 standing doc，并禁止在此堆会与 package.json 脚本漂移的逐项检查清单。",
+    "role": "代理改构建布局、编译面或本地工作流时读本页。根 AGENTS.md 的命令块也把完整脚本与测试层级清单指到本页和 testing.md。"
+  },
+  "docs/glossary.md": {
+    "purpose": "领域词汇表。每个概念一个规范术语，实现细节留在包 README 与 Agent Notes。",
+    "routing": "条目用 Markdown 锚点互链。capability-seam 被根 AGENTS.md 与 packages/AGENTS.md 点名：seam 专指带 Service Definition、Provider、Consumer 的可替换能力。",
+    "role": "代理写文档或命名能力时先核对本页，避免把 seam、scope 等词用宽。它不替代 subsystem 页上的类型定义。"
+  },
+  "docs/i18n/README.md": {
+    "purpose": "双语文档配对合同：范围、排除项、一致性记录、语言切换行和 verify-translation-pairing 门禁。",
+    "routing": "翻译方法指向 translation-rules.md，术语指向 terminology.md。日常路径遵循 docs/AGENTS.md；完整 dsh-translate-docs 仅在用户明确调用时使用。排除 docs/AGENTS.md、Agent Note 的 AGENTS.md 及其 CLAUDE.md 符号链接。",
+    "role": "代理改范围内文档时，同一 PR 更新另一种语言并重录配对。standing orders 保持英文。门禁变绿只证明配对被确认，不代替评审翻译质量。"
+  },
+  "docs/i18n/terminology.md": {
+    "purpose": "双语文档的术语权威来源。由构造即为双语，不另做配对。",
+    "routing": "docs/i18n/README.md 与 docs/AGENTS.md 要求日常配对更新先加载本页。",
+    "role": "代理改配对文档时按本页用词，不自行发明译名。"
+  },
+  "docs/i18n/translation-rules.md": {
+    "purpose": "如何翻译：结构镜像、链接语言、必须保留的内容。",
+    "routing": "由 docs/i18n/README.md 引入。dsh-code-review 要求双语变更阅读本页与 terminology.md。",
+    "role": "代理更新中文或英文对照时遵循本页；评审翻译质量时也以本页为准。"
+  },
+  "docs/core-guidelines/README.md": {
+    "purpose": "DSH Core Guidelines 目录。自称采用 C++ Core Guidelines 风格，是与具体功能无关的写代码标准。",
+    "routing": "列出 G/F/B/D/P 各节及规则 ID，并链到 general、frontend、backend、data-exchange、prompt。业务规则指向包 README、subsystem 页或 Agent Note；工件缺陷类检查指向 defensive-patterns。",
+    "role": "代理写代码前读 General 及改动触及的分节；完成前对照全部规则复查。违反时用规则 ID 引用，例如 violates G.2。"
+  },
+  "docs/core-guidelines/general.md": {
+    "purpose": "通用编号规则 G.1–G.9：规则格式、公共接口、门禁、状态、条件表达式、基础设施边界、外部数据、非法状态、旧输入分类。",
+    "routing": "G.1 定义每条规则必须具备的 Reason、Enforcement 与例子。根 AGENTS.md 的 Misconfiguration 条链到 G.9。",
+    "role": "代理写任何代码都要遵循本页。新增可脚本检查的规则时，G.3 要求同时加门禁。"
+  },
+  "docs/core-guidelines/frontend.md": {
+    "purpose": "前端编号规则。当前有 F.1：布局与动画优先用 CSS 与浏览器机制，而不是实时 JS 校准。",
+    "routing": "由 core-guidelines/README.md 目录进入。",
+    "role": "代理改前端布局或动画时读本页，并在完成前对照规则复查。"
+  },
+  "docs/core-guidelines/backend.md": {
+    "purpose": "后端编号规则。B.1 要求插件工作由生命周期事件驱动；B.2 要求独立条目经 registry 注册。",
+    "routing": "由 core-guidelines/README.md 目录进入。",
+    "role": "代理改后端插件或注册面时读本页。"
+  },
+  "docs/core-guidelines/data-exchange.md": {
+    "purpose": "数据交换分节的范围说明：跨越进程、网络或存储边界的数据。正文写明 This section has no rules。",
+    "routing": "由 core-guidelines/README.md 列入目录，但没有规则锚点。",
+    "role": "保持分类完整。当前几乎不增加可执行约束；相关规则仍在 AGENTS.md、defensive patterns 与 subsystem 页。"
+  },
+  "docs/core-guidelines/prompt.md": {
+    "purpose": "提示词编号规则。P.1：在工具 schema description 中描述工具，而不是另写一段 system prompt。",
+    "routing": "由 core-guidelines/README.md 目录进入。",
+    "role": "代理新增或修改面向模型的工具说明时遵循本页。"
+  },
+  "docs/defensive-patterns/README.md": {
+    "purpose": "评审强制规则的入口。按工件分页，并给出改哪类表面该读哪一页的表。",
+    "routing": "表内链到 package-surface、remote-and-api、client-components、conversation-and-session、general。类型与语义指向 subsystems/；评审 skill 指向 dsh-code-review；写代码的编号规则指向 core-guidelines。",
+    "role": "代理改包表面、远程服务、客户端、会话或生命周期代码前，按表打开对应页。根 AGENTS.md 把这次阅读写成义务。"
+  },
+  "docs/defensive-patterns/general.md": {
+    "purpose": "通用缺陷类规则：时序、状态表示、共享所有权、重构迁移、性能证据、释放、回调、子进程。",
+    "routing": "测试层对应规则指向 testing.md；类型定义指向 subsystems/。",
+    "role": "代理写生命周期、并发、子进程或拆除代码前阅读。评审按本页的判定条件检查，而不是凭记忆。"
+  },
+  "docs/defensive-patterns/package-surface.md": {
+    "purpose": "包导出、包形状、构建面、依赖声明等包表面的评审规则。",
+    "routing": "由 defensive-patterns/README.md 的 Changing 表引入。",
+    "role": "代理改 package exports 或依赖声明前阅读本页。"
+  },
+  "docs/defensive-patterns/remote-and-api.md": {
+    "purpose": "远程服务、@Remote 方法、API 分发与 API 层业务所有权的评审规则。",
+    "routing": "由 defensive-patterns/README.md 的 Changing 表引入。",
+    "role": "代理改远程服务或 API 分发前阅读本页。"
+  },
+  "docs/defensive-patterns/client-components.md": {
+    "purpose": "客户端组件、slot、store、hook、effect、样式选择器的评审规则。篇幅长于根 AGENTS.md。",
+    "routing": "packages/client/AGENTS.md 要求改对应层前阅读本页与 slots、conversation 子系统页。",
+    "role": "代理改 Web 客户端组件或状态前阅读。docs/AGENTS.md 写明这类 standing doc 的篇幅靠评审，不由 verify-doc-budgets 发现。"
+  },
+  "docs/defensive-patterns/conversation-and-session.md": {
+    "purpose": "Session 读取、保留、conversation 节点与 renderer 的评审规则。",
+    "routing": "由 defensive-patterns/README.md 与 packages/client/AGENTS.md 引入。",
+    "role": "代理改会话读取或对话渲染前阅读本页。"
+  },
+  "docs/subsystems/README.md": {
+    "purpose": "子系统参考索引。每页拥有一个子系统的词汇、数据结构，以及必要时生成的 Cordis API。",
+    "routing": "开篇区分本目录与 architecture.md：后者写跨子系统行为，本目录写一个子系统的词汇与接线。表格列出全部页面及其 Owns。类型粘贴由 verify-type-equiv 检查，机制见 development.md。",
+    "role": "代理改类型或子系统语义时，按 docs/AGENTS.md 在同一变更中更新所属页。本页是查找入口，不是行为叙事。"
+  },
+  "docs/cookbook/adding-a-package.md": {
+    "purpose": "新增工作区包的逐步清单，并规定包 README 必须以 Model Experience 与 Known Limitations 收尾。",
+    "routing": "包组选择指向 packages/README.md。客户端包指向 packages/client/AGENTS.md。README 的 kind 指向 dsh-doc-writing 的 metadata 参考。docs/AGENTS.md 把 Package README 层的 Model Experience 细节链到本节。",
+    "role": "代理加包或改包 README 合同时按本页执行。它是程序，不是设计理由；理由应在所链 Agent Note。"
+  },
+  "docs/cookbook/adding-a-tool.md": {
+    "purpose": "面向模型的工具必须满足的合同参考。有序的第一个工具教程另见用户开发指南。",
+    "routing": "根 AGENTS.md 要求预先设计每个工具的 UI 呈现，并链到本页。生产级三包例子指向 packages/shell/tool-bash。",
+    "role": "代理加工具时按本页核对 schema、执行与呈现合同。"
+  },
+  "docs/cookbook/extension-cookbook.md": {
+    "purpose": "扩展地图：把功能映射到能力，并索引加包、加工具、加 LLM adapter、加设置页等逐步指南。",
+    "routing": "architecture.md 的 Where new behavior goes 把读者送到本页。",
+    "role": "代理决定新行为挂到哪个扩展点时，先用本页定位，再打开对应逐步指南。"
+  },
+  "packages/AGENTS.md": {
+    "purpose": "packages/ 子树规则，补充根 Conventions。覆盖插件导出、服务访问、所有权、seam、模型可见合同等。",
+    "routing": "开篇链到根 conventions。测试要求指向 testing.md。命名与 README 合同指向 cookbook/adding-a-package.md 与 packages/README.md。CLAUDE.md 在本目录是指向本文件的符号链接。",
+    "role": "代理改 packages/ 下代码时，在碰到该目录后加载。每个抽象都要绑到现行合同或生产消费者。"
+  },
+  "packages/CLAUDE.md": {
+    "purpose": "packages/AGENTS.md 的符号链接别名。",
+    "routing": "目标是 packages/AGENTS.md。根 AGENTS.md 要求编辑真实文件。",
+    "role": "与 packages/AGENTS.md 相同，不另维护一份规则。"
+  },
+  "packages/README.md": {
+    "purpose": "包工作区地图：分组、发布预期、依赖方向，以及 Package README contracts。",
+    "routing": "根 AGENTS.md 称本页为权威包组地图。合同节要求每个包 README 覆盖目的、配置、扩展点、Model Experience 与 Known Limitations，并链到 cookbook 与校验脚本。包约定指向 packages/AGENTS.md。",
+    "role": "代理加包或改包 README 时核对本页合同。组 README 是该家族的权威包列表。"
+  },
+  "packages/client/AGENTS.md": {
+    "purpose": "Web 客户端栈规则：slot、响应式、组件、导出纪律。补充根约定与 packages/AGENTS.md。",
+    "routing": "改对应层前要求阅读 web-client、slots、conversation 子系统页，以及 client-components 与 conversation-and-session 防御页。根 AGENTS.md 的客户端文案规则链到本页 styling 节。",
+    "role": "代理改 packages/client 或 apps/web 时加载。嵌套 AGENTS.md 要等代理碰到该目录后才进入指令链。"
+  },
+  "packages/experimental/AGENTS.md": {
+    "purpose": "实验包的依赖隔离与晋升规则。补充 packages/AGENTS.md。",
+    "routing": "状态定义指向本组 README；命名与发布政策指向 scripts 中的 experimental-package-policy。",
+    "role": "代理新增、依赖或晋升实验包时遵循本页。实验状态不放松工程、文档或测试要求。"
+  },
+  "packages/schedule/AGENTS.md": {
+    "purpose": "schedule 包的领域、存储格式、投递目标与失败处理规则。",
+    "routing": "声明补充仓库与包级指令。",
+    "role": "代理改 packages/schedule 时加载。规则具体，属于子树 standing orders。"
+  },
+  "packages/web/AGENTS.md": {
+    "purpose": "Web 包的一条安全规则：带凭证的提供方请求必须拒绝跟随重定向，并要求回归测试证明目标未被访问。",
+    "routing": "声明补充 packages/AGENTS.md。",
+    "role": "代理改 Web 提供方 HTTP 客户端时必须遵守。文件很短，但是子树约束。"
+  },
+  "packages/session/session-persistence-jsonl/README.md": {
+    "purpose": "JSONL 会话持久化包的合同 README。dsh-doc-writing 把它的中英对指定为包 README 格式样例。",
+    "routing": "样例地位由 dsh-doc-writing 写明。合同字段本身受 packages/README.md 与 adding-a-package 约束。",
+    "role": "代理写或审包 README 时对照本页的 Summary、目录、Model Experience、Known Limitations 结构。它是单包合同，不是全库规则。"
+  },
+  "scripts/AGENTS.md": {
+    "purpose": "仓库脚本与门禁的实现约束：无 shell 调用 pnpm、路径规范化、语法感知发现、编译器入口。",
+    "routing": "测试执行指向 testing.md 与 dsh-ci-test-reliability；编译器选择指向 development.md 与 typescript-compiler.ts。",
+    "role": "代理改 scripts/ 下门禁或生成器时加载。"
+  },
+  "vendor/AGENTS.md": {
+    "purpose": "vendored Cordis 与 IM 包的编辑纪律：不要随意改上游源码，本地差异必须记入所属 README。",
+    "routing": "清单与同步步骤指向 vendor/README.md 与 vendor/im/README.md。本目录 CLAUDE.md 是指向本文件的符号链接。",
+    "role": "代理改 vendor/ 时加载。根 AGENTS.md 的 Vendoring policy 也要求按所属 README 的同步步骤更新。"
+  },
+  "vendor/CLAUDE.md": {
+    "purpose": "vendor/AGENTS.md 的符号链接别名。",
+    "routing": "目标是 vendor/AGENTS.md。",
+    "role": "与 vendor/AGENTS.md 相同。"
+  },
+  "website/AGENTS.md": {
+    "purpose": "文档网站适配层规则。website/ 只拥有 VitePress 配置与发布清单，正文留在 docs/。",
+    "routing": "要求遵循根 AGENTS.md、docs/AGENTS.md 与 dsh-doc-writing。禁止在 website/ 再维护文档树，禁止编辑 .generated/。",
+    "role": "代理改网站投影或主题时加载。改文档正文应回到 docs/ 的所有者页面。"
+  },
+  ".github/AGENTS.md": {
+    "purpose": "GitHub Actions 工作流约束：运行器、PR 与 master 分流、Policy 合并检查、发布工作流。",
+    "routing": "故障转移指向 implemented 与 archived 的 process Agent Notes；审批政策指向 review-ownership/README.md。",
+    "role": "代理改 CI 工作流时加载。它是子树 standing orders，不是产品手册。"
+  },
+  "benchmarks/AGENTS.md": {
+    "purpose": "仓库级性能门禁规则：按用户路径组织、预算记录、输入合成、失败重跑。",
+    "routing": "testing.md 的 Performance 层指向本页。内存压力校准指向一篇 archived testing Agent Note。",
+    "role": "代理改 benchmarks/ 或新增性能门禁时加载。"
+  },
+  "snapshots/AGENTS.md": {
+    "purpose": "recorded-session snapshot 树的所有权规则：只放以会话 JSONL 为回放输入和期望输出的测试。",
+    "routing": "根 AGENTS.md 的 Testing policy 把 snapshot ownership 指到本页。格式世代规则与 testing.md、adding-a-session-format-version  cookbook 配合。",
+    "role": "代理新增或刷新会话快照时遵循本页。非会话期望输出留在所属包或应用。"
+  },
+  "native/system/AGENTS.md": {
+    "purpose": "node-addon-system 工作区规则：Landlock 启动器、Node-API 绑定、打包与校验。",
+    "routing": "CLI 合同指向本树 docs/cli-contract.md。",
+    "role": "代理改 native/system 时加载。原生包有独立版本与发布流程。"
+  },
+  "apps/cli/tests/profiles/AGENTS.md": {
+    "purpose": "已发布 dsh profile 的跨包集成测试归属：何种组合留在本树，何种应回到包内夹具或 snapshots/。",
+    "routing": "testing.md 写明 profile 级集成测试位于本树。",
+    "role": "代理加 profile 级测试时按本页判断放置位置。"
+  },
+  ".agents/notes/README.md": {
+    "purpose": "Agent Note 制度：路径即索引、分类、何时撰写、文件格式、归档与删除、生命周期迁移。",
+    "routing": "implemented 细节指向 implemented/AGENTS.md；归档指向 archived/AGENTS.md 与 dsh-archive-agent-notes。明确禁止中央 INDEX.md。格式理由指向一篇 archived process 笔记。双语指向 docs/i18n/README.md。",
+    "role": "代理需要记录持久决策理由时按本页新增或更新笔记。机械或局部修改豁免。交叉引用必须用相对 Markdown 链接。"
+  },
+  ".agents/notes/AGENTS.md": {
+    "purpose": "Agent Notes 子树 standing orders：笔记是代理写的 RFC；每条新笔记都要做取代检查。",
+    "routing": "指向 docs/AGENTS.md、本目录 README.md、dsh-archive-agent-notes，以及 archived/AGENTS.md。",
+    "role": "代理新增笔记时加载。归档文件冻结，不得当作现行权威。"
+  },
+  ".agents/notes/implemented/AGENTS.md": {
+    "purpose": "已落地笔记的维护规则：用现在时保持路径、符号、默认值与已发布事实一致。",
+    "routing": "指向根 AGENTS.md、docs/AGENTS.md、笔记格式节，以及归档 skill。本目录 CLAUDE.md 是指向本文件的符号链接。",
+    "role": "代理改动已落地决策的实现位置时，必须在同一变更中更新所属笔记的事实，但不得把决定改写成另一个决定。"
+  },
+  ".agents/notes/implemented/CLAUDE.md": {
+    "purpose": "implemented/AGENTS.md 的符号链接别名。",
+    "routing": "目标是同目录 AGENTS.md。",
+    "role": "与 implemented/AGENTS.md 相同。"
+  },
+  ".agents/notes/archived/AGENTS.md": {
+    "purpose": "归档笔记冻结规则：不得编辑、翻译、修复、删除或移动已密封三联件，也不得当作现行权威。",
+    "routing": "归档操作指向 dsh-archive-agent-notes 与 verify-archived-agent-notes --write。",
+    "role": "代理改文档时若碰到 archived/，只把它当历史引用。新决策写到活跃笔记或现行文档。"
+  },
+  ".agents/skills/dsh-doc-writing/SKILL.md": {
+    "purpose": "写文档、审文档、做文档审计和网站投影的工作流 skill。",
+    "routing": "要求先读 AGENTS.md 与 docs/AGENTS.md。审计时再读 Agent Notes README 与 i18n README。参考文件按需加载，且都从本文件直接链接。包 README 样例指向 session-persistence-jsonl。",
+    "role": "代理创建或改文档时按本页分类读者、放置页面、核对事实并跑文档门禁。操作声明必须实际跑过。"
+  },
+  ".agents/skills/dsh-code-review/SKILL.md": {
+    "purpose": "评审本仓库 PR 的路由 skill。自称 guidance, not a complete checklist。",
+    "routing": "Sources of truth 列出根与 packages AGENTS.md、core-guidelines、defensive-patterns 各页、docs/AGENTS.md、若干 skill、testing.md、Agent Notes。要求先读规则再看 diff。",
+    "role": "代理评审改动时按变更路径打开所属规则页。它不复制规则正文，避免与文档漂移。"
+  },
+  ".agents/skills/dsh-prose-standard/SKILL.md": {
+    "purpose": "散文标准：评论、文档、提示词、可见字符串需要覆盖哪些命题，以及编辑判断。",
+    "routing": "根 AGENTS.md 与 docs/AGENTS.md 在用词、注释和文档纪律上指向本页。要求显式 scope，缺失则停止。",
+    "role": "代理写或改任何散文时加载。缩短本身不算改进；必须保留行为者、条件、时序、情态等命题。"
+  },
+  ".agents/skills/dsh-pre-push-checks/SKILL.md": {
+    "purpose": "推送前选择最小检查集，避免默认跑全库套件。",
+    "routing": "根 AGENTS.md 要求推送前遵循本 skill，并只报告实际跑过的命令。",
+    "role": "代理准备推送、强推或宣称检查通过时加载。"
+  },
+  ".agents/skills/dsh-translate-docs/SKILL.md": {
+    "purpose": "扩展双语工作流：生成 briefing、委托翻译、整篇翻译、范围配对校验。",
+    "routing": "frontmatter 声明 disable-model-invocation: true 且 user-invocable: true。docs/AGENTS.md 与 i18n README 写明只有用户明确调用才可运行。",
+    "role": "日常改文档时代理不得自行调用本 skill，应按 docs/AGENTS.md 的轻量配对路径更新对照。"
+  },
+  ".agents/skills/dsh-archive-agent-notes/SKILL.md": {
+    "purpose": "新增、审计、归档、恢复 Agent Notes 的校准流程。",
+    "routing": "notes README、notes AGENTS.md、implemented 与 archived AGENTS.md 都指向本 skill。",
+    "role": "代理新增笔记或考虑归档时加载。不得用词数、年龄或配额代替本流程的判断。"
+  },
+  ".agents/skills/agent-experience/SKILL.md": {
+    "purpose": "面向模型的工具、skill、上下文加载与多步工作流的可发现性。正文几乎只是一个指针。",
+    "routing": "全文要求 Read and follow 产品 skill dsh-doc 的 tool-design 参考，并写明应在那里改规则。",
+    "role": "代理改工具定义或 skill 设计时，本页把读者送到产品侧参考，而不是在仓库开发 skill 里复制规则。"
+  },
+  "docs/cordis-primer.md": {
+    "purpose": "Cordis 入门。architecture.md 假定读者已了解 Cordis，否则先读本页或 tutorial。",
+    "routing": "根 AGENTS.md 的 loader 配置与 waterfall 语义链到本页锚点。",
+    "role": "代理改插件、事件或配置前，若缺少 Cordis 前提，先读本页。它是约束阅读路径上的前置，不是产品用户手册的中心。"
+  },
+  "docs/session-format-status.md": {
+    "purpose": "已发布 Session 格式的版本与状态权威。",
+    "routing": "根 AGENTS.md 要求遵循本页的 version/status。docs/AGENTS.md 要求一般性 Session 格式散文链到本页。",
+    "role": "代理改持久化格式或相关文档时，以本页为版本权威，不在别处另写一套状态。"
+  }
+}
