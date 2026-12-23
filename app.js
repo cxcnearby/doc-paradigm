@@ -242,7 +242,7 @@ function renderMapTree(doc) {
     inbound.forEach((item) => remember(item.from, doc.path, item.relation));
   }
   const citeEnds = [];
-  const height = Math.max(360, lowest + nodeH + 36);
+  const height = Math.max(360, lowest + nodeH + 48);
   const svg = svgEl("svg", {
     width: String(width),
     height: String(height),
@@ -252,20 +252,21 @@ function renderMapTree(doc) {
   citationPairs.forEach((pair, index) => {
     const from = nodesByPath.get(pair.fromKey);
     const to = nodesByPath.get(pair.toKey);
-    const x1 = from.x + nodeW / 2;
-    const x2 = to.x + nodeW / 2;
+    const fromCx = from.x + nodeW / 2;
+    const toCx = to.x + nodeW / 2;
     const sameRow = Math.abs(from.y - to.y) < 2;
-    const goingDown = from.y < to.y;
-    const y1 = sameRow || !goingDown ? from.y : from.y + nodeH;
-    const y2 = sameRow || goingDown ? to.y : to.y + nodeH;
-    const upperBottom = Math.min(from.y, to.y) + nodeH;
-    const laneTop = sameRow ? Math.max(12, Math.min(from.y, to.y) - 118) : upperBottom + 14;
-    const laneLimit = sameRow ? Math.min(from.y, to.y) - 28 : Math.max(from.y, to.y) - 28;
-    const lane = Math.min(laneLimit, laneTop + index * 8);
-    const edge = svgEl("path", {
-      d: `M ${x1} ${y1} V ${lane} H ${x2} V ${y2}`,
+    const dir = toCx >= fromCx ? 1 : -1;
+    const slope = 8 + (index % 5) * 4;
+    const x1 = sameRow ? fromCx + dir * (nodeW / 2 - 10) : fromCx;
+    const x2 = sameRow ? toCx - dir * (nodeW / 2 - 10) : toCx;
+    const y1 = sameRow ? from.y + nodeH : (from.y < to.y ? from.y + nodeH : from.y);
+    const y2 = sameRow ? to.y + nodeH + slope : (from.y < to.y ? to.y : to.y + nodeH);
+    const edge = svgEl("line", {
+      x1: String(x1),
+      y1: String(y1),
+      x2: String(x2),
+      y2: String(y2),
       class: pair.order ? "edge-order" : "edge-ref",
-      fill: "none",
     });
     const tip = svgEl("title");
     tip.textContent = `${pair.fromPath} → ${pair.toPath}`;
@@ -277,27 +278,18 @@ function renderMapTree(doc) {
 
   for (const node of placed) {
     if (!node.kidRows.length) continue;
-    const spineX = node.x + nodeW / 2;
-    let fromY = node.y + nodeH;
+    const x1 = node.x + nodeW / 2;
+    const y1 = node.y + nodeH;
     for (const row of node.kidRows) {
-      const busY = row[0].y - 18;
-      const centers = row.map((child) => child.x + nodeW / 2);
-      const left = Math.min(spineX, ...centers);
-      const right = Math.max(spineX, ...centers);
-      svg.append(svgEl("path", {
-        d: `M ${spineX} ${fromY} V ${busY} M ${left} ${busY} H ${right}`,
-        class: "tree-edge",
-        fill: "none",
-      }));
       for (const child of row) {
-        const x2 = child.x + nodeW / 2;
-        svg.append(svgEl("path", {
-          d: `M ${x2} ${busY} V ${child.y}`,
+        svg.append(svgEl("line", {
+          x1: String(x1),
+          y1: String(y1),
+          x2: String(child.x + nodeW / 2),
+          y2: String(child.y),
           class: "tree-edge",
-          fill: "none",
         }));
       }
-      fromY = busY;
     }
   }
 
