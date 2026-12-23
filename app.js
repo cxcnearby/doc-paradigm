@@ -149,7 +149,7 @@ function renderMapTree(doc) {
   const box = $("map-tree");
   box.replaceChildren();
   const root = buildMapTree();
-  const boxW = Math.max(640, box.clientWidth || 1200);
+  const boxW = Math.max(640, (box.clientWidth || 1200) - 2);
   const gapX = 10;
   const gapY = 16;
   let padX = 16;
@@ -186,34 +186,61 @@ function renderMapTree(doc) {
   function boxesOverlap(a, b, pad) {
     return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
   }
-  function ringLayout(kids) {
-    const n = Math.max(1, kids.length);
-    let rx = Math.max(90, n * 18);
-    let ry = Math.max(70, n * 14);
-    for (let step = 0; step < 48; step++) {
-      const spots = kids.map((kid, index) => {
-        const angle = -Math.PI / 2 + Math.PI / n + (index / n) * Math.PI * 2;
-        return {
-          x: Math.cos(angle) * rx - kid.w / 2,
-          y: Math.sin(angle) * ry - kid.h / 2,
-          w: kid.w,
-          h: kid.h,
-        };
+  function ringAngles(kids) {
+    const angles = Array(kids.length);
+    const branch = [];
+    const rest = [];
+    kids.forEach((kid, index) => (kid.ring ? branch : rest).push(index));
+    if (branch.length === 1) angles[branch[0]] = Math.PI / 2;
+    else if (branch.length > 1) {
+      const span = 0.72;
+      branch.forEach((index, order) => {
+        angles[index] = Math.PI / 2 - span / 2 + (order / (branch.length - 1)) * span;
       });
+    }
+    const rightCount = Math.floor(rest.length / 2);
+    const leftCount = rest.length - rightCount;
+    const topGap = 0.82;
+    const bottomGap = branch.length ? 0.5 : 0.34;
+    const rightStart = -Math.PI / 2 + topGap;
+    const rightEnd = Math.PI / 2 - bottomGap;
+    const leftStart = Math.PI / 2 + bottomGap;
+    const leftEnd = Math.PI * 1.5 - topGap;
+    rest.forEach((index, order) => {
+      if (order < rightCount) {
+        const t = rightCount === 1 ? 0.5 : order / (rightCount - 1);
+        angles[index] = rightStart + t * (rightEnd - rightStart);
+      } else {
+        const i = order - rightCount;
+        const t = leftCount === 1 ? 0.5 : i / (leftCount - 1);
+        angles[index] = leftStart + t * (leftEnd - leftStart);
+      }
+    });
+    return angles;
+  }
+  function ringLayout(kids) {
+    const angles = ringAngles(kids);
+    let rx = Math.max(90, kids.length * 18);
+    let ry = Math.max(70, kids.length * 14);
+    const spotsFor = () => kids.map((kid, index) => ({
+      x: Math.cos(angles[index]) * rx - kid.w / 2,
+      y: Math.sin(angles[index]) * ry - kid.h / 2,
+      w: kid.w,
+      h: kid.h,
+    }));
+    for (let step = 0; step < 48; step++) {
+      const spots = spotsFor();
       let clear = true;
       for (let i = 0; i < spots.length && clear; i++) {
         for (let j = i + 1; j < spots.length; j++) {
-          if (boxesOverlap(spots[i], spots[j], 12)) clear = false;
+          if (boxesOverlap(spots[i], spots[j], 14)) clear = false;
         }
       }
       if (clear) return { rx, ry, spots };
       rx += 10;
       ry += 8;
     }
-    return { rx, ry, spots: kids.map((kid, index) => {
-      const angle = -Math.PI / 2 + Math.PI / n + (index / n) * Math.PI * 2;
-      return { x: Math.cos(angle) * rx - kid.w / 2, y: Math.sin(angle) * ry - kid.h / 2, w: kid.w, h: kid.h };
-    }) };
+    return { rx, ry, spots: spotsFor() };
   }
   function measureRing(node) {
     node.wrapRow = 0;
@@ -231,11 +258,7 @@ function renderMapTree(doc) {
     node.treeW = Math.max(node.w, node.ring.rx * 2 + childW + 24);
     node.treeH = node.h + 36 + node.ring.ry * 2 + childH + 24;
   }
-  function placeRing(node, cx, top) {
-    node.x = cx - node.w / 2;
-    node.y = top;
-    if (!node.ring) return node.y + node.h;
-    const ringCy = node.y + node.h + 52 + node.ring.ry;
+  function placeKidsOnRing(node, cx, ringCy) {
     node.ring.cx = cx;
     node.ring.cy = ringCy;
     node.kids.forEach((kid, index) => {
@@ -243,14 +266,33 @@ function renderMapTree(doc) {
       kid.x = cx + spot.x;
       kid.y = ringCy + spot.y;
     });
-    let bottom = Math.max(...node.kids.map((kid) => kid.y + kid.h));
+  }
+  function ringBottom(node) {
+    return Math.max(
+      node.ring.cy + node.ring.ry + 18,
+      ...node.kids.map((kid) => kid.y + kid.h),
+    );
+  }
+  function placeNestedRing(node, minTop) {
+    const ringTop = Math.max(minTop, node.y + node.h + 40);
+    const ringCy = ringTop + node.ring.ry;
+    placeKidsOnRing(node, node.x + node.w / 2, ringCy);
+    let bottom = ringBottom(node);
+    for (const kid of node.kids) {
+      if (kid.ring) bottom = Math.max(bottom, placeNestedRing(kid, bottom + 36));
+    }
+    return bottom;
+  }
+  function placeRing(node, cx, top) {
+    node.x = cx - node.w / 2;
+    node.y = top;
+    if (!node.ring) return node.y + node.h;
+    const ringCy = node.y + node.h + 48 + node.ring.ry;
+    placeKidsOnRing(node, cx, ringCy);
+    let bottom = ringBottom(node);
     for (const kid of node.kids) {
       if (!kid.ring) continue;
-      const kidX = kid.x;
-      const kidY = kid.y;
-      bottom = Math.max(bottom, placeRing(kid, kidX + kid.w / 2, bottom + 42));
-      kid.x = kidX;
-      kid.y = kidY;
+      bottom = Math.max(bottom, placeNestedRing(kid, bottom + 36));
     }
     return bottom;
   }
@@ -269,8 +311,16 @@ function renderMapTree(doc) {
     for (const node of placed) node.x += shiftX;
     for (const node of placed) if (node.ring) node.ring.cx += shiftX;
   }
+  const fittedMin = Math.min(...placed.map((node) => node.x));
+  const fittedMax = Math.max(...placed.map((node) => node.x + node.w));
+  if (fittedMin < 8 || fittedMax > boxW - 8) {
+    const fitShift = fittedMin < 8 ? 8 - fittedMin : boxW - 8 - fittedMax;
+    for (const node of placed) node.x += fitShift;
+    for (const node of placed) if (node.ring) node.ring.cx += fitShift;
+  }
 
-  const width = Math.max(boxW, Math.max(...placed.map((node) => node.x + node.w)) + padX + 36);
+  const contentRight = Math.max(...placed.map((node) => node.x + node.w)) + 8;
+  const width = contentRight <= boxW ? boxW : contentRight;
   const lowest = Math.max(...placed.map((node) => node.y));
   const citationPairs = [];
   if (doc) {
@@ -291,7 +341,7 @@ function renderMapTree(doc) {
   }
   const citeEnds = [];
   const nodeBottom = Math.max(...placed.map((node) => node.y + node.h));
-  const height = Math.max(420, nodeBottom + 48 + citationPairs.length * 8);
+  const height = Math.max(420, nodeBottom + 28 + citationPairs.length * 6);
   const svg = svgEl("svg", {
     width: String(width),
     height: String(height),
@@ -299,37 +349,109 @@ function renderMapTree(doc) {
   });
 
   function curveHits(x1, y1, c1x, c1y, c2x, c2y, x2, y2, ignore) {
-    for (let step = 1; step < 24; step++) {
-      const t = step / 24;
+    for (let step = 2; step < 28; step++) {
+      const t = step / 30;
       const u = 1 - t;
-      const x = u*u*u*x1 + 3*u*u*t*c1x + 3*u*t*t*c2x + t*t*t*x2;
-      const y = u*u*u*y1 + 3*u*u*t*c1y + 3*u*t*t*c2y + t*t*t*y2;
-      if (placed.some((node) => !ignore.has(node) && x > node.x + 2 && x < node.x + node.w - 2 && y > node.y + 2 && y < node.y + node.h - 2)) return true;
+      const x = u * u * u * x1 + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x2;
+      const y = u * u * u * y1 + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y2;
+      if (placed.some((node) => !ignore.has(node) && x > node.x - 3 && x < node.x + node.w + 3 && y > node.y - 3 && y < node.y + node.h + 3)) return true;
     }
     return false;
   }
+  function curveLength(x1, y1, c1x, c1y, c2x, c2y, x2, y2) {
+    let length = 0;
+    let px = x1;
+    let py = y1;
+    for (let step = 1; step <= 16; step++) {
+      const t = step / 16;
+      const u = 1 - t;
+      const x = u * u * u * x1 + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x2;
+      const y = u * u * u * y1 + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y2;
+      length += Math.hypot(x - px, y - py);
+      px = x;
+      py = y;
+    }
+    return length;
+  }
+  function pickCurve(candidates, ignore) {
+    let best = null;
+    for (const curve of candidates) {
+      const hit = curveHits(...curve, ignore);
+      const length = curveLength(...curve);
+      if (!hit) return curve;
+      if (!best || length < best.length) best = { curve, length };
+    }
+    return best.curve;
+  }
+  function attachPoint(node, towardX, towardY) {
+    const cx = node.x + node.w / 2;
+    const cy = node.y + node.h / 2;
+    const dx = towardX - cx;
+    const dy = towardY - cy;
+    if (Math.abs(dy) >= Math.abs(dx) * 0.55) {
+      return dy >= 0 ? { x: cx, y: node.y + node.h } : { x: cx, y: node.y };
+    }
+    return dx >= 0 ? { x: node.x + node.w, y: cy } : { x: node.x, y: cy };
+  }
 
+  const citeLaneLeft = Math.min(...placed.map((node) => node.x));
+  const citeLaneRight = Math.max(...placed.map((node) => node.x + node.w));
+  function segmentHits(x1, y1, x2, y2, ignore) {
+    const steps = Math.max(8, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4));
+    for (let step = 1; step < steps; step++) {
+      const t = step / steps;
+      const x = x1 + (x2 - x1) * t;
+      const y = y1 + (y2 - y1) * t;
+      if (placed.some((node) => !ignore.has(node) && x > node.x - 2 && x < node.x + node.w + 2 && y > node.y - 2 && y < node.y + node.h + 2)) return true;
+    }
+    return false;
+  }
+  function portPoint(node, side, index) {
+    return {
+      x: side < 0 ? node.x : node.x + node.w,
+      y: node.y + 11 + (index % 3) * 8,
+    };
+  }
+  function clearPort(node, side, lane, index, ignore) {
+    const port = portPoint(node, side, index);
+    if (!segmentHits(port.x, port.y, lane, port.y, ignore)) return { port, stubY: port.y };
+    const stubY = node.y + node.h + 10 + index * 5;
+    const cx = node.x + node.w / 2;
+    if (segmentHits(cx, node.y + node.h, cx, stubY, ignore)) return null;
+    if (segmentHits(cx, stubY, lane, stubY, ignore)) return null;
+    return { port: { x: cx, y: node.y + node.h }, stubY, via: cx };
+  }
+  function citationRoute(from, to, side, lane, index) {
+    const start = clearPort(from, side, lane, index, new Set([from]));
+    const end = clearPort(to, side, lane, index + 1, new Set([to]));
+    if (!start || !end) return null;
+    if (segmentHits(lane, start.stubY, lane, end.stubY, new Set([from, to]))) return null;
+    const startLead = start.via
+      ? `M ${start.port.x} ${start.port.y} L ${start.via} ${start.stubY} L ${lane} ${start.stubY}`
+      : `M ${start.port.x} ${start.port.y} C ${lane} ${start.port.y}, ${lane} ${start.port.y}, ${lane} ${start.port.y}`;
+    const endLead = end.via
+      ? `L ${end.via} ${end.stubY} L ${end.port.x} ${end.port.y}`
+      : `C ${lane} ${end.port.y}, ${end.port.x} ${end.port.y}, ${end.port.x} ${end.port.y}`;
+    return {
+      d: `${startLead} L ${lane} ${end.stubY} ${endLead}`,
+      end: end.port,
+    };
+  }
   citationPairs.forEach((pair, index) => {
     const from = nodesByPath.get(pair.fromKey);
     const to = nodesByPath.get(pair.toKey);
-    const fromCx = from.x + from.w / 2;
-    const toCx = to.x + to.w / 2;
-    const y1 = from.y + from.h / 2;
-    const y2 = to.y + to.h / 2;
-    const dx = toCx - fromCx;
-    const dy = y2 - y1;
-    const len = Math.max(1, Math.hypot(dx, dy));
-    const x1 = fromCx;
-    const yStart = from.y + from.h + 3;
-    const x2 = toCx;
-    const yEnd = to.y + to.h + 3;
-    const prefer = (x1 + x2) / 2 < boxW / 2 ? -1 : 1;
-    const allLeft = Math.min(...placed.map((node) => node.x));
-    const allRight = Math.max(...placed.map((node) => node.x + node.w));
-    const laneX = prefer < 0 ? Math.max(10, allLeft - 16 - index * 4) : Math.min(width - 10, allRight + 16 + index * 4);
-    const laneY = nodeBottom + 20 + index * 9;
+    const prefer = (from.x + from.w / 2 + to.x + to.w / 2) / 2 < width / 2 ? -1 : 1;
+    let route = null;
+    for (const side of [prefer, -prefer]) {
+      const lane = side < 0
+        ? Math.max(14, citeLaneLeft - 36 - index * 14)
+        : Math.min(width - 14, citeLaneRight + 36 + index * 14);
+      route = citationRoute(from, to, side, lane, index);
+      if (route) break;
+    }
+    if (!route) return;
     const edge = svgEl("path", {
-      d: `M ${x1} ${yStart} C ${laneX} ${yStart}, ${laneX} ${laneY}, ${(x1 + x2) / 2} ${laneY} S ${x2} ${laneY}, ${x2} ${yEnd}`,
+      d: route.d,
       class: pair.order ? "edge-order" : "edge-ref",
       fill: "none",
     });
@@ -338,7 +460,7 @@ function renderMapTree(doc) {
     edge.append(tip);
     edge.addEventListener("click", () => openDoc(pair.toPath));
     svg.append(edge);
-    citeEnds.push({ x: x2, y: to.y + to.h, order: pair.order });
+    citeEnds.push({ x: route.end.x, y: route.end.y, order: pair.order });
   });
 
   for (const node of placed) {
@@ -351,22 +473,35 @@ function renderMapTree(doc) {
       class: "cluster-ring",
       fill: "none",
     }));
-    const x1 = node.x + node.w / 2;
-    const y1 = node.y + node.h;
-    node.kids.forEach((child, childIndex) => {
-      const cx = child.x + child.w / 2;
-      const cy = child.y + child.h / 2;
-      const dx = cx - node.ring.cx;
-      const dy = cy - node.ring.cy;
-      const len = Math.max(1, Math.hypot(dx, dy));
-      const x2 = cx + (dx / len) * (child.w / 2 + 3);
-      const y2 = cy + (dy / len) * (child.h / 2 + 3);
-      const side = cx <= node.ring.cx ? -1 : 1;
-      const allLeft = Math.min(...placed.map((item) => item.x));
-      const allRight = Math.max(...placed.map((item) => item.x + item.w));
-      const railX = side < 0 ? Math.max(8, allLeft - 18 - childIndex * 2) : Math.min(width - 8, allRight + 18 + childIndex * 2);
+    const start = { x: node.x + node.w / 2, y: node.y + node.h };
+    const hub = { x: node.ring.cx, y: Math.min(node.ring.cy - node.ring.ry + 8, start.y + 28) };
+    node.kids.forEach((child) => {
+      const childCx = child.x + child.w / 2;
+      const childCy = child.y + child.h / 2;
+      const outward = childCx < node.ring.cx ? -1 : 1;
+      const nearBottom = child.y > node.ring.cy + node.ring.ry * 0.35;
+      const end = nearBottom
+        ? { x: childCx, y: child.y }
+        : { x: outward < 0 ? child.x + child.w : child.x, y: childCy };
+      const ignore = new Set([node, child]);
+      const innerX = childCx - outward * (child.w / 2 + 18);
+      const candidates = [
+        [start.x, start.y, hub.x, hub.y, innerX, childCy, end.x, end.y],
+        [start.x, start.y, hub.x + outward * 12, hub.y + 18, innerX, end.y, end.x, end.y],
+        [start.x, start.y, node.ring.cx + outward * 24, node.ring.cy - node.ring.ry * 0.45, innerX, childCy, end.x, end.y],
+        [start.x, start.y, node.ring.cx, node.ring.cy, innerX, childCy, end.x, end.y],
+      ];
+      for (const bow of [16, 32, 48, 68, 90, 114]) {
+        candidates.push([
+          start.x, start.y,
+          hub.x + outward * bow, hub.y + 12,
+          innerX, childCy,
+          end.x, end.y,
+        ]);
+      }
+      const [x1, y1, c1x, c1y, c2x, c2y, x2, y2] = pickCurve(candidates, ignore);
       svg.append(svgEl("path", {
-        d: `M ${x1} ${y1} C ${railX} ${y1}, ${railX} ${y1}, ${railX} ${(y1 + y2) / 2} S ${railX} ${y2}, ${x2} ${y2}`,
+        d: `M ${x1} ${y1} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${x2} ${y2}`,
         class: "tree-edge",
         fill: "none",
       }));
@@ -426,6 +561,7 @@ function renderMapTree(doc) {
     }));
   }
   box.append(svg);
+  if (contentRight <= box.clientWidth) svg.setAttribute("width", String(box.clientWidth));
 
   const applyScroll = () => {
   const currentNode = state.current ? nodesByPath.get(state.current) : rootNode;

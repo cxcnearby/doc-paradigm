@@ -67,7 +67,7 @@ body { min-height: 100vh; }
 .graph {
   overflow: auto;
   min-height: 520px;
-  max-height: 1280px;
+  max-height: 1680px;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 6px;
