@@ -194,47 +194,63 @@ function renderMapTree(doc) {
     }
   }
 
-  function shiftNodes(nodes, dx) {
-    for (const node of nodes) node.x += dx;
-  }
-
-  rootNode.kidRows = rowsFor(rootNode);
-  rootNode.x = 0;
-  placeRow(rootNode.kids, rootNode.x + nodeW / 2);
-
   const maxDepth = placed.reduce((max, node) => Math.max(max, node.depth), 0);
   const rowsAtDepth = [1];
+  const focusPath = state.current ? state.current.split("/")[0] : "";
+  const focusNode = rootNode.kids.find((kid) => kid.path === focusPath) || null;
+
+  function layoutDescendants(parent) {
+    parent.kidRows = rowsFor(parent);
+    parent.kidRows.forEach((row, rowIndex) => {
+      placeRow(row, parent.x + nodeW / 2);
+      for (const kid of row) {
+        kid.wrapRow = rowIndex;
+        layoutDescendants(kid);
+      }
+    });
+  }
+
+  function subtreeBounds(node) {
+    let left = node.x;
+    let right = node.x + nodeW;
+    for (const kid of node.kids) {
+      const bounds = subtreeBounds(kid);
+      left = Math.min(left, bounds.left);
+      right = Math.max(right, bounds.right);
+    }
+    return { left, right };
+  }
+
+  if (focusNode) {
+    focusNode.x = 0;
+    layoutDescendants(focusNode);
+    const focusIndex = rootNode.kids.indexOf(focusNode);
+    let leftEdge = subtreeBounds(focusNode).left;
+    for (let i = focusIndex - 1; i >= 0; i--) {
+      const sibling = rootNode.kids[i];
+      sibling.x = leftEdge - gapX - nodeW;
+      layoutDescendants(sibling);
+      leftEdge = subtreeBounds(sibling).left;
+    }
+    let rightEdge = subtreeBounds(focusNode).right;
+    for (let i = focusIndex + 1; i < rootNode.kids.length; i++) {
+      const sibling = rootNode.kids[i];
+      sibling.x = rightEdge + gapX;
+      layoutDescendants(sibling);
+      rightEdge = subtreeBounds(sibling).right;
+    }
+    rootNode.x = focusNode.x;
+    rootNode.kidRows = [rootNode.kids];
+  } else {
+    rootNode.kidRows = rowsFor(rootNode);
+    rootNode.x = 0;
+    placeRow(rootNode.kids, rootNode.x + nodeW / 2);
+    for (const kid of rootNode.kids) layoutDescendants(kid);
+  }
+
   for (let depth = 1; depth <= maxDepth; depth++) {
     const parents = placed.filter((node) => node.depth === depth - 1 && node.kids.length);
-    let depthRows = 1;
-    for (const parent of parents) {
-      parent.kidRows = rowsFor(parent);
-      depthRows = Math.max(depthRows, parent.kidRows.length);
-      parent.kidRows.forEach((row, rowIndex) => {
-        if (parent.depth === 0 && rowIndex > 0) {
-          let x = parent.kidRows[0][0].x;
-          for (const kid of row) {
-            kid.x = x;
-            x += nodeW + gapX;
-          }
-        } else {
-          placeRow(row, parent.x + nodeW / 2);
-        }
-        for (const kid of row) kid.wrapRow = rowIndex;
-      });
-    }
-    rowsAtDepth[depth] = depthRows;
-    for (let rowIndex = 0; rowIndex < depthRows; rowIndex++) {
-      const groups = parents
-        .map((parent) => parent.kidRows[rowIndex])
-        .filter((row) => row && row.length)
-        .sort((a, b) => a[0].x - b[0].x);
-      for (let i = 1; i < groups.length; i++) {
-        const prevRight = groups[i - 1][groups[i - 1].length - 1].x + nodeW;
-        const overlap = prevRight + gapX * 2 - groups[i][0].x;
-        if (overlap > 0) shiftNodes(groups[i], overlap);
-      }
-    }
+    rowsAtDepth[depth] = parents.reduce((max, parent) => Math.max(max, parent.kidRows.length || 1), 1);
   }
 
   let yCursor = padY;
@@ -248,7 +264,7 @@ function renderMapTree(doc) {
   const minX = Math.min(...placed.map((node) => node.x));
   const shiftX = padX - minX;
   for (const node of placed) node.x += shiftX;
-  if (rootNode.kids.length) {
+  if (!focusNode && rootNode.kids.length) {
     const left = Math.min(...rootNode.kids.map((kid) => kid.x));
     const right = Math.max(...rootNode.kids.map((kid) => kid.x)) + nodeW;
     rootNode.x = (left + right) / 2 - nodeW / 2;
@@ -256,7 +272,7 @@ function renderMapTree(doc) {
 
   const width = Math.max(720, Math.max(...placed.map((node) => node.x)) + nodeW + padX + 8);
   const lowest = Math.max(...placed.map((node) => node.y));
-  const citeLane = lowest + nodeH + 36;
+  const citeLane = lowest + nodeH + 18;
   const citationPairs = [];
   if (doc) {
     const { inbound, outbound } = uniqueNeighbors(citationSource(doc));
@@ -274,7 +290,7 @@ function renderMapTree(doc) {
     outbound.forEach((item) => remember(doc.path, item.target, item.relation));
     inbound.forEach((item) => remember(item.from, doc.path, item.relation));
   }
-  const height = Math.max(360, citeLane + citationPairs.length * 10 + 32);
+  const height = Math.max(360, citeLane + Math.max(1, citationPairs.length) * 9 + 24);
   const svg = svgEl("svg", {
     width: String(width),
     height: String(height),
@@ -284,13 +300,13 @@ function renderMapTree(doc) {
   citationPairs.forEach((pair, index) => {
     const from = nodesByPath.get(pair.fromKey);
     const to = nodesByPath.get(pair.toKey);
-    const x1 = from.x + nodeW + 4;
-    const x2 = to.x + nodeW + 4;
-    const y1 = from.y + nodeH / 2;
-    const y2 = to.y + nodeH / 2;
-    const lane = citeLane + index * 10;
+    const x1 = from.x + nodeW / 2;
+    const x2 = to.x + nodeW / 2;
+    const y1 = from.y + nodeH;
+    const y2 = to.y + nodeH;
+    const dip = citeLane + index * 9;
     const edge = svgEl("path", {
-      d: `M ${from.x + nodeW} ${y1} H ${x1} V ${lane} H ${x2} V ${y2} H ${to.x + nodeW}`,
+      d: `M ${x1} ${y1} C ${x1} ${dip}, ${x2} ${dip}, ${x2} ${y2}`,
       class: pair.order ? "edge-order" : "edge-ref",
       fill: "none",
     });
@@ -374,18 +390,15 @@ function renderMapTree(doc) {
   box.append(svg);
 
   const branch = [rootNode];
-  if (state.current) {
-    const parts = state.current.split("/");
-    let acc = "";
-    for (const part of parts) {
-      acc = acc ? `${acc}/${part}` : part;
-      const node = nodesByPath.get(acc);
-      if (node) branch.push(node);
-    }
-    const parentNode = nodesByPath.get(folderOf(state.current));
-    if (parentNode) {
-      for (const kid of parentNode.kids) branch.push(kid);
-    }
+  if (focusNode) {
+    branch.push(focusNode);
+    const walk = (node) => {
+      for (const kid of node.kids) {
+        branch.push(kid);
+        walk(kid);
+      }
+    };
+    walk(focusNode);
   }
   const branchLeft = Math.min(...branch.map((node) => node.x));
   const branchRight = Math.max(...branch.map((node) => node.x + nodeW));
@@ -399,6 +412,17 @@ function renderMapTree(doc) {
     const currentNode = state.current ? nodesByPath.get(state.current) : rootNode;
     const focus = currentNode || rootNode;
     box.scrollLeft = Math.max(0, focus.x + nodeW / 2 - box.clientWidth / 2);
+  }
+  const viewLeft = box.scrollLeft;
+  const viewRight = viewLeft + box.clientWidth;
+  for (const node of placed) {
+    const nodeRight = node.x + nodeW;
+    if (nodeRight > viewLeft && node.x < viewLeft && nodeRight <= branchLeft) {
+      box.scrollLeft = nodeRight;
+    }
+    if (node.x < viewRight && nodeRight > viewRight && node.x >= branchRight) {
+      box.scrollLeft = Math.max(0, node.x - box.clientWidth);
+    }
   }
 }
 
