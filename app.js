@@ -341,7 +341,7 @@ function renderMapTree(doc) {
   }
   const citeEnds = [];
   const nodeBottom = Math.max(...placed.map((node) => node.y + node.h));
-  const height = Math.max(420, nodeBottom + 28 + citationPairs.length * 6);
+  const height = Math.max(420, nodeBottom + 120 + citationPairs.length * 18);
   const svg = svgEl("svg", {
     width: String(width),
     height: String(height),
@@ -396,60 +396,104 @@ function renderMapTree(doc) {
 
   const citeLaneLeft = Math.min(...placed.map((node) => node.x));
   const citeLaneRight = Math.max(...placed.map((node) => node.x + node.w));
-  function segmentHits(x1, y1, x2, y2, ignore) {
-    const steps = Math.max(8, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4));
-    for (let step = 1; step < steps; step++) {
-      const t = step / steps;
-      const x = x1 + (x2 - x1) * t;
-      const y = y1 + (y2 - y1) * t;
-      if (placed.some((node) => !ignore.has(node) && x > node.x - 2 && x < node.x + node.w + 2 && y > node.y - 2 && y < node.y + node.h + 2)) return true;
+  function citationPort(node, side, index) {
+    return {
+      x: side < 0 ? node.x : node.x + node.w,
+      y: node.y + 10 + (index % 4) * 6,
+    };
+  }
+  function citationCurveHits(curve) {
+    const [x1, y1, c1x, c1y, c2x, c2y, x2, y2] = curve;
+    for (let step = 1; step < 80; step++) {
+      const t = step / 80;
+      const u = 1 - t;
+      const x = u * u * u * x1 + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x2;
+      const y = u * u * u * y1 + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y2;
+      if (Math.hypot(x - x1, y - y1) < 8 || Math.hypot(x - x2, y - y2) < 8) continue;
+      if (placed.some((node) => x > node.x - 3 && x < node.x + node.w + 3 && y > node.y - 3 && y < node.y + node.h + 3)) return true;
     }
     return false;
   }
-  function portPoint(node, side, index) {
+  function citationCurve(from, to, index) {
+    const prefer = (from.x + from.w / 2 + to.x + to.w / 2) / 2 < width / 2 ? -1 : 1;
+    const candidates = [];
+    const startBottom = { x: from.x + from.w / 2, y: from.y + from.h };
+    const endBottom = { x: to.x + to.w / 2, y: to.y + to.h };
+    for (const side of [prefer, -prefer]) {
+      for (const extra of [0, 14, 28, 46, 68, 92]) {
+        const start = citationPort(from, side, index);
+        const end = citationPort(to, side, index + 1);
+        const lane = side < 0
+          ? Math.max(18, citeLaneLeft - 70 - index * 14 - extra)
+          : Math.min(width - 18, citeLaneRight + 70 + index * 14 + extra);
+        const dy = end.y - start.y;
+        candidates.push([
+          start.x, start.y,
+          lane, start.y + dy * 0.34,
+          lane, end.y - dy * 0.34,
+          end.x, end.y,
+        ]);
+        const sweep = nodeBottom + 36 + index * 12 + extra * 0.4;
+        candidates.push([
+          startBottom.x, startBottom.y,
+          lane, sweep,
+          lane, end.y + 24,
+          end.x, end.y,
+        ]);
+        candidates.push([
+          start.x, start.y,
+          lane, start.y + 36,
+          lane, sweep,
+          endBottom.x, endBottom.y,
+        ]);
+      }
+    }
+    for (const curve of candidates) {
+      if (!citationCurveHits(curve)) {
+        return {
+          d: `M ${curve[0]} ${curve[1]} C ${curve[2]} ${curve[3]}, ${curve[4]} ${curve[5]}, ${curve[6]} ${curve[7]}`,
+          end: { x: curve[6], y: curve[7] },
+        };
+      }
+    }
+    for (const side of [prefer, -prefer]) {
+      for (const extra of [0, 12, 28, 48]) {
+        const lane = side < 0 ? 20 + index * 5 + extra : width - 20 - index * 5 - extra;
+        const sweep = nodeBottom + 64 + index * 12 + extra;
+        const end = citationPort(to, side, index + 1);
+        const curve = [
+          startBottom.x, startBottom.y,
+          lane, sweep,
+          lane, Math.max(end.y, sweep - 40),
+          end.x, end.y,
+        ];
+        if (!citationCurveHits(curve)) {
+          return {
+            d: `M ${curve[0]} ${curve[1]} C ${curve[2]} ${curve[3]}, ${curve[4]} ${curve[5]}, ${curve[6]} ${curve[7]}`,
+            end: { x: curve[6], y: curve[7] },
+          };
+        }
+      }
+    }
+    const high = from.y <= to.y ? from : to;
+    const side = (high.x + high.w / 2) >= width / 2 ? 1 : -1;
+    const lane = side < 0 ? 30 + index * 4 : width - 30 - index * 4;
+    const start = from.y <= to.y
+      ? citationPort(from, side, index)
+      : { x: from.x + from.w / 2, y: from.y + from.h };
+    const end = to.y <= from.y
+      ? citationPort(to, side, index + 1)
+      : { x: to.x + to.w / 2, y: to.y + to.h };
+    const sweep = nodeBottom + 64 + index * 12;
     return {
-      x: side < 0 ? node.x : node.x + node.w,
-      y: node.y + 11 + (index % 3) * 8,
-    };
-  }
-  function clearPort(node, side, lane, index, ignore) {
-    const port = portPoint(node, side, index);
-    if (!segmentHits(port.x, port.y, lane, port.y, ignore)) return { port, stubY: port.y };
-    const stubY = node.y + node.h + 10 + index * 5;
-    const cx = node.x + node.w / 2;
-    if (segmentHits(cx, node.y + node.h, cx, stubY, ignore)) return null;
-    if (segmentHits(cx, stubY, lane, stubY, ignore)) return null;
-    return { port: { x: cx, y: node.y + node.h }, stubY, via: cx };
-  }
-  function citationRoute(from, to, side, lane, index) {
-    const start = clearPort(from, side, lane, index, new Set([from]));
-    const end = clearPort(to, side, lane, index + 1, new Set([to]));
-    if (!start || !end) return null;
-    if (segmentHits(lane, start.stubY, lane, end.stubY, new Set([from, to]))) return null;
-    const startLead = start.via
-      ? `M ${start.port.x} ${start.port.y} L ${start.via} ${start.stubY} L ${lane} ${start.stubY}`
-      : `M ${start.port.x} ${start.port.y} C ${lane} ${start.port.y}, ${lane} ${start.port.y}, ${lane} ${start.port.y}`;
-    const endLead = end.via
-      ? `L ${end.via} ${end.stubY} L ${end.port.x} ${end.port.y}`
-      : `C ${lane} ${end.port.y}, ${end.port.x} ${end.port.y}, ${end.port.x} ${end.port.y}`;
-    return {
-      d: `${startLead} L ${lane} ${end.stubY} ${endLead}`,
-      end: end.port,
+      d: `M ${start.x} ${start.y} C ${lane} ${start.y}, ${lane} ${sweep}, ${lane} ${sweep - 16} C ${lane} ${end.y}, ${end.x} ${end.y}, ${end.x} ${end.y}`,
+      end,
     };
   }
   citationPairs.forEach((pair, index) => {
     const from = nodesByPath.get(pair.fromKey);
     const to = nodesByPath.get(pair.toKey);
-    const prefer = (from.x + from.w / 2 + to.x + to.w / 2) / 2 < width / 2 ? -1 : 1;
-    let route = null;
-    for (const side of [prefer, -prefer]) {
-      const lane = side < 0
-        ? Math.max(14, citeLaneLeft - 36 - index * 14)
-        : Math.min(width - 14, citeLaneRight + 36 + index * 14);
-      route = citationRoute(from, to, side, lane, index);
-      if (route) break;
-    }
-    if (!route) return;
+    const route = citationCurve(from, to, index);
     const edge = svgEl("path", {
       d: route.d,
       class: pair.order ? "edge-order" : "edge-ref",
