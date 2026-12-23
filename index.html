@@ -11,7 +11,7 @@
   <header class="top">
     <div>
       <h1>DeepSeek Harness 文档体系地图</h1>
-      <p class="lede">研究对象是这个仓库如何用文档约束改代码、改文档的编码代理。页面用图形展示文件夹结构和引用关系。</p>
+      <p class="lede">研究对象是这个仓库如何用文档约束改代码、改文档的编码代理。页面用一张自上而下的树同时展示文件夹结构和相互引用。</p>
       <p class="lang-note" id="lang-note">与代理的交互主要以英文进行；本页用中文呈现，便于读者理解。</p>
     </div>
     <dl class="meta" id="specimen-meta"></dl>
@@ -21,14 +21,9 @@
 
   <section class="graphics">
     <div class="graphic-card">
-      <h2>文件夹结构</h2>
-      <p class="hint">方框表示文件夹或文件。文件节点显示完整路径，不只显示文件名。点击文件夹进入下一层，点击文件打开文档。</p>
-      <div id="folder-graph" class="graph"></div>
-    </div>
-    <div class="graphic-card">
-      <h2>引用关系</h2>
-      <p class="hint">左侧是指向当前文档的文件，右侧是当前文档指向的文件。每个节点同时显示文件名和路径，便于区分同名文件。红线表示阅读或遵循指令，灰线表示普通引用。点击节点打开该文档。</p>
-      <div id="cite-graph" class="graph"></div>
+      <h2>文档结构与引用</h2>
+      <p class="hint">同一张自上而下的树展示文件夹和英文文档。文件夹名称保持原名。点击文件夹展开或折叠，点击文件打开文档。当前文档的引用画在这棵树上：红线表示阅读或遵循指令，灰线表示普通引用。文件节点显示路径，便于区分同名文件。</p>
+      <div id="map-tree" class="graph"></div>
     </div>
   </section>
 

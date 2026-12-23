@@ -14,31 +14,6 @@ const KIND_LABEL = {
   "package-contract": "包 README 合同",
 };
 
-const FOLDER_LABEL = {
-  docs: "docs 文档",
-  ".agents": ".agents 笔记与 skill",
-  packages: "packages 包",
-  scripts: "scripts 脚本",
-  vendor: "vendor 第三方源码",
-  website: "website 网站适配",
-  ".github": ".github 持续集成",
-  benchmarks: "benchmarks 性能门禁",
-  snapshots: "snapshots 会话快照",
-  native: "native 原生模块",
-  apps: "apps 应用",
-  notes: "notes 笔记",
-  skills: "skills skill",
-  "core-guidelines": "核心编码规则",
-  "defensive-patterns": "防御性规则",
-  subsystems: "子系统参考",
-  cookbook: "操作手册",
-  i18n: "双语合同",
-  proposed: "提案",
-  implemented: "已落地",
-  rejected: "已拒绝",
-  archived: "已归档",
-};
-
 const REL_LABEL = {
   read: "阅读指令",
   follow: "遵循指令",
@@ -52,6 +27,7 @@ const state = {
   current: null,
   folderPath: "",
   view: "translation",
+  expanded: new Set([""]),
 };
 
 function $(id) {
@@ -115,62 +91,158 @@ function svgEl(name, attrs = {}) {
   return el;
 }
 
-function renderFolderGraph() {
-  const box = $("folder-graph");
+function buildMapTree() {
+  const root = { type: "folder", name: "", path: "", children: [] };
+  const folders = new Map([["", root]]);
+  function folderNode(path) {
+    if (folders.has(path)) return folders.get(path);
+    const parentPath = folderOf(path);
+    const parent = folderNode(parentPath);
+    const node = { type: "folder", name: path.split("/").pop(), path, children: [] };
+    parent.children.push(node);
+    folders.set(path, node);
+    return node;
+  }
+  for (const doc of listedDocs()) {
+    const parent = folderNode(folderOf(doc.path));
+    parent.children.push({ type: doc.kind === "alias" ? "alias" : "file", name: doc.path.split("/").pop(), path: doc.path, doc, children: [] });
+  }
+  function sortNode(node) {
+    node.children.sort((a, b) => {
+      if (a.type === "folder" && b.type !== "folder") return -1;
+      if (a.type !== "folder" && b.type === "folder") return 1;
+      return a.name.localeCompare(b.name);
+    });
+    node.children.forEach(sortNode);
+  }
+  sortNode(root);
+  return root;
+}
+
+function expandAncestors(path) {
+  const parts = path.split("/");
+  let acc = "";
+  state.expanded.add("");
+  for (let i = 0; i < parts.length - 1; i++) {
+    acc = acc ? `${acc}/${parts[i]}` : parts[i];
+    state.expanded.add(acc);
+  }
+}
+
+function visibleAnchor(path, nodesByPath) {
+  if (nodesByPath.has(path)) return path;
+  let folder = folderOf(path);
+  while (folder) {
+    if (nodesByPath.has(folder)) return folder;
+    folder = folderOf(folder);
+  }
+  return "";
+}
+
+function renderMapTree(doc) {
+  const box = $("map-tree");
   box.replaceChildren();
-  const { folders, files } = childrenOf(state.folderPath);
-  const items = [
-    ...folders.map(([path, count]) => ({ type: "folder", path, label: FOLDER_LABEL[path.split("/").pop()] || path.split("/").pop(), count })),
-    ...files.map((doc) => ({ type: "file", path: doc.path, label: doc.path, doc })),
-  ];
-  const cols = 4;
-  const w = 168;
-  const h = 46;
-  const gapX = 12;
-  const gapY = 12;
-  const rows = Math.max(1, Math.ceil(items.length / cols));
-  const svg = svgEl("svg", {
-    width: String(24 + cols * (w + gapX)),
-    height: String(36 + rows * (h + gapY)),
-  });
+  const root = buildMapTree();
+  const nodeW = 280;
+  const nodeH = 36;
+  const indent = 28;
+  const rowH = 46;
+  let cursor = 0;
+  const placed = [];
+  const nodesByPath = new Map();
 
-  const crumb = svgEl("text", { x: "12", y: "18", class: "crumb" });
-  crumb.textContent = state.folderPath ? `返回上级 · ${state.folderPath}/` : "仓库根目录";
-  crumb.addEventListener("click", () => {
-    if (!state.folderPath) return;
-    state.folderPath = folderOf(state.folderPath);
-    renderFolderGraph();
-  });
-  svg.append(crumb);
+  function layout(node, depth) {
+    const expanded = node.type === "folder" && state.expanded.has(node.path);
+    const kids = expanded ? node.children : [];
+    const placedNode = { ...node, x: depth * indent, y: cursor * rowH, kids };
+    cursor += 1;
+    placed.push(placedNode);
+    nodesByPath.set(node.path, placedNode);
+    for (const child of kids) layout(child, depth + 1);
+  }
+  layout(root, 0);
 
-  items.forEach((item, i) => {
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    const x = 12 + col * (w + gapX);
-    const y = 28 + row * (h + gapY);
-    const g = svgEl("g", { class: `node ${item.type}${state.current === item.path ? " current" : ""}` });
-    g.append(svgEl("rect", { x: String(x), y: String(y), width: String(w), height: String(h), rx: "6" }));
-    const title = svgEl("text", { x: String(x + 8), y: String(y + 18) });
-    const shown = item.type === "file" ? item.path : item.label;
-    title.textContent = shown.length > 24 ? "…" + shown.slice(-23) : shown;
-    g.append(title);
-    const sub = svgEl("text", { x: String(x + 8), y: String(y + 36) });
-    sub.textContent = item.type === "folder" ? `${item.count} 份文档` : item.path.length > 26 ? "…" + item.path.slice(-25) : item.path;
+  const width = Math.max(720, indent * 8 + nodeW + 90);
+  const height = Math.max(220, cursor * rowH + 24);
+  const svg = svgEl("svg", { width: String(width), height: String(height) });
+
+  for (const node of placed) {
+    for (const child of node.kids) {
+      const childPlaced = nodesByPath.get(child.path);
+      const line = svgEl("path", {
+        d: `M ${node.x + 24} ${node.y + nodeH + 8} V ${childPlaced.y + 26} H ${childPlaced.x + 12}`,
+        class: "tree-edge",
+        fill: "none",
+      });
+      svg.append(line);
+    }
+  }
+
+  if (doc) {
+    const { inbound, outbound } = uniqueNeighbors(citationSource(doc));
+    const drawCite = (fromPath, toPath, relation, index) => {
+      const from = nodesByPath.get(visibleAnchor(fromPath, nodesByPath));
+      const to = nodesByPath.get(visibleAnchor(toPath, nodesByPath));
+      if (!from || !to || from === to) return;
+      const order = relation && relation !== "reference";
+      const x1 = from.x + nodeW + 12;
+      const y1 = from.y + 26;
+      const x2 = to.x + nodeW + 12;
+      const y2 = to.y + 26;
+      const bend = Math.max(x1, x2) + 28 + (index % 8) * 8;
+      const edge = svgEl("path", {
+        d: `M ${x1} ${y1} C ${bend} ${y1}, ${bend} ${y2}, ${x2} ${y2}`,
+        class: order ? "edge-order" : "edge-ref",
+        fill: "none",
+      });
+      edge.addEventListener("click", () => openDoc(toPath));
+      svg.append(edge);
+    };
+    outbound.forEach((item, index) => drawCite(doc.path, item.target, item.relation, index));
+    inbound.forEach((item, index) => drawCite(item.from, doc.path, item.relation, index + outbound.length));
+  }
+
+  for (const node of placed) {
+    const g = svgEl("g", {
+      class: `node ${node.type}${state.current === node.path ? " current" : ""}`,
+    });
+    g.append(svgEl("rect", {
+      x: String(node.x + 12),
+      y: String(node.y + 8),
+      width: String(nodeW),
+      height: String(nodeH),
+      rx: "6",
+    }));
+    const label = svgEl("text", { x: String(node.x + 20), y: String(node.y + 24) });
+    const text = node.type === "folder" ? (node.path ? node.name : "/") : node.path;
+    label.textContent = text.length > 30 ? "…" + text.slice(-29) : text;
+    g.append(label);
+    const sub = svgEl("text", { x: String(node.x + 20), y: String(node.y + 38) });
+    sub.setAttribute("class", "path-label");
+    if (node.type === "folder") {
+      sub.textContent = node.path || "/";
+    } else {
+      sub.textContent = node.path.length > 32 ? "…" + node.path.slice(-31) : node.path;
+    }
     g.append(sub);
     const tip = svgEl("title");
-    tip.textContent = item.path;
+    tip.textContent = node.path || "/";
     g.append(tip);
     g.addEventListener("click", () => {
-      if (item.type === "folder") {
-        state.folderPath = item.path;
-        renderFolderGraph();
+      if (node.type === "folder") {
+        if (!node.path) return;
+        if (state.expanded.has(node.path)) state.expanded.delete(node.path);
+        else state.expanded.add(node.path);
+        renderMapTree(doc);
       } else {
-        openDoc(item.doc.kind === "alias" ? item.doc.aliasOf : item.doc.path, item.doc.path);
+        openDoc(node.doc.kind === "alias" ? node.doc.aliasOf : node.path, node.path);
       }
     });
     svg.append(g);
-  });
+  }
   box.append(svg);
+  const currentNode = state.current ? nodesByPath.get(state.current) : null;
+  if (currentNode) box.scrollTop = Math.max(0, currentNode.y - 40);
 }
 
 function citationSource(doc) {
@@ -204,89 +276,6 @@ function uniqueNeighbors(doc) {
   return { inbound, outbound };
 }
 
-function renderCiteGraph(doc) {
-  const box = $("cite-graph");
-  box.replaceChildren();
-  if (!doc) {
-    box.textContent = "打开一份文档后显示引用图。";
-    return;
-  }
-  const { inbound, outbound } = uniqueNeighbors(doc);
-  const left = inbound.slice(0, 12);
-  const right = outbound.slice(0, 12);
-  const rowH = 40;
-  const nodeW = 250;
-  const height = Math.max(200, 48 + Math.max(left.length, right.length, 1) * rowH);
-  const width = 860;
-  const svg = svgEl("svg", { width: String(width), height: String(height) });
-  const leftX = 12;
-  const midX = 305;
-  const rightX = 598;
-
-  function shortPath(path) {
-    return path.length > 36 ? "…" + path.slice(-35) : path;
-  }
-
-  function node(x, y, path, current) {
-    const g = svgEl("g", { class: `node${current ? " current" : ""}` });
-    g.append(svgEl("rect", { x: String(x), y: String(y), width: String(nodeW), height: "34", rx: "4" }));
-    const name = svgEl("text", { x: String(x + 6), y: String(y + 14) });
-    name.textContent = path.split("/").pop();
-    g.append(name);
-    const full = svgEl("text", { x: String(x + 6), y: String(y + 28) });
-    full.setAttribute("class", "path-label");
-    full.textContent = shortPath(path);
-    g.append(full);
-    const tip = svgEl("title");
-    tip.textContent = path;
-    g.append(tip);
-    if (path) g.addEventListener("click", () => openDoc(path));
-    svg.append(g);
-    return { x, y };
-  }
-
-  const cy = height / 2 - 17;
-  node(midX, cy, doc.path, true);
-
-  left.forEach((item, i) => {
-    const y = 16 + i * rowH;
-    node(leftX, y, item.from, false);
-    const order = item.relation && item.relation !== "reference";
-    const line = svgEl("line", {
-      x1: String(leftX + nodeW),
-      y1: String(y + 17),
-      x2: String(midX),
-      y2: String(cy + 17),
-      class: order ? "edge-order" : "edge-ref",
-    });
-    line.addEventListener("click", () => openDoc(item.from));
-    svg.append(line);
-  });
-
-  right.forEach((item, i) => {
-    const y = 16 + i * rowH;
-    node(rightX, y, item.target, false);
-    const order = item.relation && item.relation !== "reference";
-    const line = svgEl("line", {
-      x1: String(midX + nodeW),
-      y1: String(cy + 17),
-      x2: String(rightX),
-      y2: String(y + 17),
-      class: order ? "edge-order" : "edge-ref",
-    });
-    line.addEventListener("click", () => openDoc(item.target));
-    svg.append(line);
-  });
-
-  if (inbound.length > 12 || outbound.length > 12) {
-    const note = svgEl("text", { x: "12", y: String(height - 8) });
-    note.setAttribute("font-size", "11");
-    note.textContent = `图中各显示最多 12 个邻居。入站 ${inbound.length}，出站 ${outbound.length}。`;
-    svg.append(note);
-  }
-  box.append(svg);
-}
-
 function folderTree(paths) {
   const root = { name: "", children: new Map(), files: [] };
   for (const path of paths) {
@@ -317,7 +306,7 @@ function renderTreeNode(node, q, parentPath) {
     details.className = "folder";
     details.open = Boolean(q) || (state.current && state.current.startsWith(childPath + "/"));
     const summary = document.createElement("summary");
-    summary.textContent = (FOLDER_LABEL[child.name] || child.name) + "/";
+    summary.textContent = child.name + "/";
     details.append(summary);
     const kids = document.createElement("div");
     kids.className = "children";
@@ -483,6 +472,7 @@ async function openDoc(path, highlightPath) {
   state.current = canonical.path;
   state.folderPath = folderOf(canonical.path);
   state.view = "translation";
+  expandAncestors(canonical.path);
   $("empty-state").hidden = true;
   $("doc-view").hidden = false;
   $("doc-path").textContent = canonical.path + (doc.kind === "alias" ? `（由 ${doc.path} 打开）` : "");
@@ -504,8 +494,7 @@ async function openDoc(path, highlightPath) {
   $("doc-summary").textContent = canonical.summary;
   history.replaceState(null, "", `#${encodeURIComponent(canonical.path)}`);
   markActive(state.current);
-  renderFolderGraph();
-  renderCiteGraph(citationSource(canonical));
+  renderMapTree(canonical);
   renderTree();
   if (canonical.contentFile) await showContent(canonical);
 }
@@ -528,8 +517,7 @@ async function boot() {
   state.catalog = await res.json();
   for (const doc of state.catalog.docs) state.byPath.set(doc.path, doc);
   renderMeta();
-  renderFolderGraph();
-  renderCiteGraph(null);
+  renderMapTree(null);
   renderTree();
   $("tree-search").addEventListener("input", renderTree);
   $("show-translation").addEventListener("click", async () => {
