@@ -78,6 +78,7 @@ body { min-height: 100vh; }
 .graph .node.folder rect { fill: #eef3f8; stroke: #9bb6d4; }
 .graph .node.current rect { fill: #d9e7f6; stroke: #0b4f8a; stroke-width: 2; }
 .graph .node text { font-size: 11px; fill: #1d1a16; }
+.graph .node .path-label { font-size: 10px; fill: #5e584e; }
 .graph .edge-order { stroke: #9a3412; stroke-width: 1.6; }
 .graph .edge-ref { stroke: #9a9286; stroke-width: 1.2; }
 .graph .crumb { cursor: pointer; fill: #0b4f8a; font-size: 12px; }

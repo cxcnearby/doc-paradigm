@@ -105,7 +105,7 @@ function renderFolderGraph() {
   const { folders, files } = childrenOf(state.folderPath);
   const items = [
     ...folders.map(([path, count]) => ({ type: "folder", path, label: FOLDER_LABEL[path.split("/").pop()] || path.split("/").pop(), count })),
-    ...files.map((doc) => ({ type: "file", path: doc.path, label: doc.path.split("/").pop(), doc })),
+    ...files.map((doc) => ({ type: "file", path: doc.path, label: doc.path, doc })),
   ];
   const cols = 4;
   const w = 168;
@@ -134,12 +134,16 @@ function renderFolderGraph() {
     const y = 28 + row * (h + gapY);
     const g = svgEl("g", { class: `node ${item.type}${state.current === item.path ? " current" : ""}` });
     g.append(svgEl("rect", { x: String(x), y: String(y), width: String(w), height: String(h), rx: "6" }));
-    const title = svgEl("text", { x: String(x + 8), y: String(y + 20) });
-    title.textContent = item.label.length > 22 ? item.label.slice(0, 21) + "…" : item.label;
+    const title = svgEl("text", { x: String(x + 8), y: String(y + 18) });
+    const shown = item.type === "file" ? item.path : item.label;
+    title.textContent = shown.length > 24 ? "…" + shown.slice(-23) : shown;
     g.append(title);
     const sub = svgEl("text", { x: String(x + 8), y: String(y + 36) });
-    sub.textContent = item.type === "folder" ? `${item.count} 份文档` : "打开文档";
+    sub.textContent = item.type === "folder" ? `${item.count} 份文档` : item.path.length > 26 ? "…" + item.path.slice(-25) : item.path;
     g.append(sub);
+    const tip = svgEl("title");
+    tip.textContent = item.path;
+    g.append(tip);
     g.addEventListener("click", () => {
       if (item.type === "folder") {
         state.folderPath = item.path;
@@ -181,34 +185,49 @@ function renderCiteGraph(doc) {
   const { inbound, outbound } = uniqueNeighbors(doc);
   const left = inbound.slice(0, 12);
   const right = outbound.slice(0, 12);
-  const rowH = 28;
-  const height = Math.max(180, 40 + Math.max(left.length, right.length, 1) * rowH);
-  const width = 640;
+  const rowH = 40;
+  const nodeW = 250;
+  const height = Math.max(200, 48 + Math.max(left.length, right.length, 1) * rowH);
+  const width = 860;
   const svg = svgEl("svg", { width: String(width), height: String(height) });
+  const leftX = 12;
+  const midX = 305;
+  const rightX = 598;
 
-  function node(x, y, label, path, current) {
+  function shortPath(path) {
+    return path.length > 36 ? "…" + path.slice(-35) : path;
+  }
+
+  function node(x, y, path, current) {
     const g = svgEl("g", { class: `node${current ? " current" : ""}` });
-    g.append(svgEl("rect", { x: String(x), y: String(y), width: "170", height: "22", rx: "4" }));
-    const text = svgEl("text", { x: String(x + 6), y: String(y + 15) });
-    text.textContent = label.length > 24 ? label.slice(0, 23) + "…" : label;
-    g.append(text);
+    g.append(svgEl("rect", { x: String(x), y: String(y), width: String(nodeW), height: "34", rx: "4" }));
+    const name = svgEl("text", { x: String(x + 6), y: String(y + 14) });
+    name.textContent = path.split("/").pop();
+    g.append(name);
+    const full = svgEl("text", { x: String(x + 6), y: String(y + 28) });
+    full.setAttribute("class", "path-label");
+    full.textContent = shortPath(path);
+    g.append(full);
+    const tip = svgEl("title");
+    tip.textContent = path;
+    g.append(tip);
     if (path) g.addEventListener("click", () => openDoc(path));
     svg.append(g);
     return { x, y };
   }
 
-  const cy = height / 2 - 11;
-  node(235, cy, doc.path.split("/").pop(), doc.path, true);
+  const cy = height / 2 - 17;
+  node(midX, cy, doc.path, true);
 
   left.forEach((item, i) => {
     const y = 16 + i * rowH;
-    node(12, y, item.from.split("/").pop(), item.from, false);
+    node(leftX, y, item.from, false);
     const order = item.relation && item.relation !== "reference";
     const line = svgEl("line", {
-      x1: "182",
-      y1: String(y + 11),
-      x2: "235",
-      y2: String(cy + 11),
+      x1: String(leftX + nodeW),
+      y1: String(y + 17),
+      x2: String(midX),
+      y2: String(cy + 17),
       class: order ? "edge-order" : "edge-ref",
     });
     line.addEventListener("click", () => openDoc(item.from));
@@ -217,13 +236,13 @@ function renderCiteGraph(doc) {
 
   right.forEach((item, i) => {
     const y = 16 + i * rowH;
-    node(458, y, item.target.split("/").pop(), item.target, false);
+    node(rightX, y, item.target, false);
     const order = item.relation && item.relation !== "reference";
     const line = svgEl("line", {
-      x1: "405",
-      y1: String(cy + 11),
-      x2: "458",
-      y2: String(y + 11),
+      x1: String(midX + nodeW),
+      y1: String(cy + 17),
+      x2: String(rightX),
+      y2: String(y + 17),
       class: order ? "edge-order" : "edge-ref",
     });
     line.addEventListener("click", () => openDoc(item.target));
