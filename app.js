@@ -192,7 +192,7 @@ function renderMapTree(doc) {
     let ry = Math.max(70, n * 14);
     for (let step = 0; step < 48; step++) {
       const spots = kids.map((kid, index) => {
-        const angle = -Math.PI / 2 + (index / n) * Math.PI * 2;
+        const angle = -Math.PI / 2 + Math.PI / n + (index / n) * Math.PI * 2;
         return {
           x: Math.cos(angle) * rx - kid.w / 2,
           y: Math.sin(angle) * ry - kid.h / 2,
@@ -203,7 +203,7 @@ function renderMapTree(doc) {
       let clear = true;
       for (let i = 0; i < spots.length && clear; i++) {
         for (let j = i + 1; j < spots.length; j++) {
-          if (boxesOverlap(spots[i], spots[j], 10)) clear = false;
+          if (boxesOverlap(spots[i], spots[j], 12)) clear = false;
         }
       }
       if (clear) return { rx, ry, spots };
@@ -211,7 +211,7 @@ function renderMapTree(doc) {
       ry += 8;
     }
     return { rx, ry, spots: kids.map((kid, index) => {
-      const angle = -Math.PI / 2 + (index / n) * Math.PI * 2;
+      const angle = -Math.PI / 2 + Math.PI / n + (index / n) * Math.PI * 2;
       return { x: Math.cos(angle) * rx - kid.w / 2, y: Math.sin(angle) * ry - kid.h / 2, w: kid.w, h: kid.h };
     }) };
   }
@@ -235,7 +235,7 @@ function renderMapTree(doc) {
     node.x = cx - node.w / 2;
     node.y = top;
     if (!node.ring) return node.y + node.h;
-    const ringCy = node.y + node.h + 34 + node.ring.ry;
+    const ringCy = node.y + node.h + 52 + node.ring.ry;
     node.ring.cx = cx;
     node.ring.cy = ringCy;
     node.kids.forEach((kid, index) => {
@@ -270,7 +270,7 @@ function renderMapTree(doc) {
     for (const node of placed) if (node.ring) node.ring.cx += shiftX;
   }
 
-  const width = Math.max(boxW, Math.max(...placed.map((node) => node.x + node.w)) + padX);
+  const width = Math.max(boxW, Math.max(...placed.map((node) => node.x + node.w)) + padX + 36);
   const lowest = Math.max(...placed.map((node) => node.y));
   const citationPairs = [];
   if (doc) {
@@ -290,12 +290,24 @@ function renderMapTree(doc) {
     inbound.forEach((item) => remember(item.from, doc.path, item.relation));
   }
   const citeEnds = [];
-  const height = Math.max(420, Math.max(...placed.map((node) => node.y + node.h)) + 36);
+  const nodeBottom = Math.max(...placed.map((node) => node.y + node.h));
+  const height = Math.max(420, nodeBottom + 48 + citationPairs.length * 8);
   const svg = svgEl("svg", {
     width: String(width),
     height: String(height),
     role: "img",
   });
+
+  function curveHits(x1, y1, c1x, c1y, c2x, c2y, x2, y2, ignore) {
+    for (let step = 1; step < 24; step++) {
+      const t = step / 24;
+      const u = 1 - t;
+      const x = u*u*u*x1 + 3*u*u*t*c1x + 3*u*t*t*c2x + t*t*t*x2;
+      const y = u*u*u*y1 + 3*u*u*t*c1y + 3*u*t*t*c2y + t*t*t*y2;
+      if (placed.some((node) => !ignore.has(node) && x > node.x + 2 && x < node.x + node.w - 2 && y > node.y + 2 && y < node.y + node.h - 2)) return true;
+    }
+    return false;
+  }
 
   citationPairs.forEach((pair, index) => {
     const from = nodesByPath.get(pair.fromKey);
@@ -307,15 +319,17 @@ function renderMapTree(doc) {
     const dx = toCx - fromCx;
     const dy = y2 - y1;
     const len = Math.max(1, Math.hypot(dx, dy));
-    const x1 = fromCx + (dx / len) * (from.w / 2 + 2);
-    const x2 = toCx - (dx / len) * (to.w / 2 + 2);
-    const midX = (x1 + x2) / 2;
-    const outward = midX < boxW / 2 ? -1 : 1;
-    const bow = 78 + (index % 5) * 14;
-    const cx1 = midX + outward * bow;
-    const cy1 = (y1 + y2) / 2 + (index % 2 === 0 ? -18 : 18);
+    const x1 = fromCx;
+    const yStart = from.y + from.h + 3;
+    const x2 = toCx;
+    const yEnd = to.y + to.h + 3;
+    const prefer = (x1 + x2) / 2 < boxW / 2 ? -1 : 1;
+    const allLeft = Math.min(...placed.map((node) => node.x));
+    const allRight = Math.max(...placed.map((node) => node.x + node.w));
+    const laneX = prefer < 0 ? Math.max(10, allLeft - 16 - index * 4) : Math.min(width - 10, allRight + 16 + index * 4);
+    const laneY = nodeBottom + 20 + index * 9;
     const edge = svgEl("path", {
-      d: `M ${x1} ${y1} Q ${cx1} ${cy1}, ${x2} ${y2}`,
+      d: `M ${x1} ${yStart} C ${laneX} ${yStart}, ${laneX} ${laneY}, ${(x1 + x2) / 2} ${laneY} S ${x2} ${laneY}, ${x2} ${yEnd}`,
       class: pair.order ? "edge-order" : "edge-ref",
       fill: "none",
     });
@@ -324,7 +338,7 @@ function renderMapTree(doc) {
     edge.append(tip);
     edge.addEventListener("click", () => openDoc(pair.toPath));
     svg.append(edge);
-    citeEnds.push({ x: x2, y: y2, order: pair.order });
+    citeEnds.push({ x: x2, y: to.y + to.h, order: pair.order });
   });
 
   for (const node of placed) {
@@ -332,23 +346,31 @@ function renderMapTree(doc) {
     svg.append(svgEl("ellipse", {
       cx: String(node.ring.cx),
       cy: String(node.ring.cy),
-      rx: String(node.ring.rx + 36),
-      ry: String(node.ring.ry + 28),
+      rx: String(node.ring.rx + 18),
+      ry: String(node.ring.ry + 16),
       class: "cluster-ring",
       fill: "none",
     }));
     const x1 = node.x + node.w / 2;
     const y1 = node.y + node.h;
-    for (const child of node.kids) {
-      const x2 = child.x + child.w / 2;
-      const y2 = child.y + child.h / 2;
-      const midY = (y1 + y2) / 2;
+    node.kids.forEach((child, childIndex) => {
+      const cx = child.x + child.w / 2;
+      const cy = child.y + child.h / 2;
+      const dx = cx - node.ring.cx;
+      const dy = cy - node.ring.cy;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const x2 = cx + (dx / len) * (child.w / 2 + 3);
+      const y2 = cy + (dy / len) * (child.h / 2 + 3);
+      const side = cx <= node.ring.cx ? -1 : 1;
+      const allLeft = Math.min(...placed.map((item) => item.x));
+      const allRight = Math.max(...placed.map((item) => item.x + item.w));
+      const railX = side < 0 ? Math.max(8, allLeft - 18 - childIndex * 2) : Math.min(width - 8, allRight + 18 + childIndex * 2);
       svg.append(svgEl("path", {
-        d: `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`,
+        d: `M ${x1} ${y1} C ${railX} ${y1}, ${railX} ${y1}, ${railX} ${(y1 + y2) / 2} S ${railX} ${y2}, ${x2} ${y2}`,
         class: "tree-edge",
         fill: "none",
       }));
-    }
+    });
   }
 
   for (const node of placed) {
