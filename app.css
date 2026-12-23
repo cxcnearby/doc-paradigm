@@ -66,8 +66,8 @@ body { min-height: 100vh; }
 .graphic-card h2 { margin: 0 0 4px; font-size: 1rem; }
 .graph {
   overflow: auto;
-  min-height: 280px;
-  max-height: 520px;
+  min-height: 320px;
+  max-height: 560px;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 6px;

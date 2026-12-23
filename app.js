@@ -143,10 +143,10 @@ function renderMapTree(doc) {
   const box = $("map-tree");
   box.replaceChildren();
   const root = buildMapTree();
-  const nodeW = 280;
-  const nodeH = 36;
-  const indent = 28;
-  const rowH = 46;
+  const nodeW = 168;
+  const nodeH = 42;
+  const gapX = 18;
+  const gapY = 78;
   let cursor = 0;
   const placed = [];
   const nodesByPath = new Map();
@@ -154,23 +154,35 @@ function renderMapTree(doc) {
   function layout(node, depth) {
     const expanded = node.type === "folder" && state.expanded.has(node.path);
     const kids = expanded ? node.children : [];
-    const placedNode = { ...node, x: depth * indent, y: cursor * rowH, kids };
-    cursor += 1;
+    let x;
+    if (!kids.length) {
+      x = cursor;
+      cursor += nodeW + gapX;
+    } else {
+      const xs = kids.map((child) => layout(child, depth + 1));
+      x = (xs[0] + xs[xs.length - 1]) / 2;
+    }
+    const placedNode = { ...node, x, y: depth * gapY, kids };
     placed.push(placedNode);
     nodesByPath.set(node.path, placedNode);
-    for (const child of kids) layout(child, depth + 1);
+    return x;
   }
   layout(root, 0);
 
-  const width = Math.max(720, indent * 8 + nodeW + 90);
-  const height = Math.max(220, cursor * rowH + 24);
+  const width = Math.max(720, cursor + 24);
+  const height = Math.max(280, (Math.max(...placed.map((n) => n.y)) || 0) + nodeH + 48);
   const svg = svgEl("svg", { width: String(width), height: String(height) });
 
   for (const node of placed) {
     for (const child of node.kids) {
       const childPlaced = nodesByPath.get(child.path);
+      const x1 = node.x + nodeW / 2 + 12;
+      const y1 = node.y + nodeH + 8;
+      const x2 = childPlaced.x + nodeW / 2 + 12;
+      const y2 = childPlaced.y + 8;
+      const midY = (y1 + y2) / 2;
       const line = svgEl("path", {
-        d: `M ${node.x + 24} ${node.y + nodeH + 8} V ${childPlaced.y + 26} H ${childPlaced.x + 12}`,
+        d: `M ${x1} ${y1} V ${midY} H ${x2} V ${y2}`,
         class: "tree-edge",
         fill: "none",
       });
@@ -185,13 +197,13 @@ function renderMapTree(doc) {
       const to = nodesByPath.get(visibleAnchor(toPath, nodesByPath));
       if (!from || !to || from === to) return;
       const order = relation && relation !== "reference";
-      const x1 = from.x + nodeW + 12;
-      const y1 = from.y + 26;
-      const x2 = to.x + nodeW + 12;
-      const y2 = to.y + 26;
-      const bend = Math.max(x1, x2) + 28 + (index % 8) * 8;
+      const x1 = from.x + nodeW / 2 + 12;
+      const y1 = from.y + nodeH + 8;
+      const x2 = to.x + nodeW / 2 + 12;
+      const y2 = to.y + 8;
+      const lift = 18 + (index % 6) * 6;
       const edge = svgEl("path", {
-        d: `M ${x1} ${y1} C ${bend} ${y1}, ${bend} ${y2}, ${x2} ${y2}`,
+        d: `M ${x1} ${y1} C ${x1} ${y1 + lift}, ${x2} ${y2 - lift}, ${x2} ${y2}`,
         class: order ? "edge-order" : "edge-ref",
         fill: "none",
       });
@@ -242,7 +254,10 @@ function renderMapTree(doc) {
   }
   box.append(svg);
   const currentNode = state.current ? nodesByPath.get(state.current) : null;
-  if (currentNode) box.scrollTop = Math.max(0, currentNode.y - 40);
+  if (currentNode) {
+    box.scrollTop = Math.max(0, currentNode.y - 40);
+    box.scrollLeft = Math.max(0, currentNode.x - 80);
+  }
 }
 
 function citationSource(doc) {
