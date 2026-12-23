@@ -150,11 +150,11 @@ function renderMapTree(doc) {
   box.replaceChildren();
   const root = buildMapTree();
   const boxW = Math.max(640, box.clientWidth || 1200);
-  const gapX = 3;
-  const gapY = 118;
-  const rowPitch = 40;
-  let padX = 4;
-  const padY = 36;
+  const gapX = 10;
+  const gapY = 16;
+  const clusterGap = 52;
+  let padX = 16;
+  const padY = 28;
   const nodeH = 40;
   const placed = [];
   const nodesByPath = new Map();
@@ -184,45 +184,93 @@ function renderMapTree(doc) {
     return placedNode;
   }
   const rootNode = collect(root, 0);
-  function rowsFor(parent) {
-    if (!parent.kids.length) return [];
-    return [parent.kids];
-  }
   function rowWidth(kids) {
     return kids.reduce((sum, kid, index) => sum + kid.w + (index ? gapX : 0), 0);
   }
-
-  padX = 4;
-  function placeKids(parent) {
-    parent.kidRows = rowsFor(parent);
-    parent.wrapRow = 0;
-    if (!parent.kids.length) return;
-    const span = rowWidth(parent.kids);
-    let x = parent.x + parent.w / 2 - span / 2;
+  function clusterRows(parent, maxWidth) {
+    const rows = [];
+    let row = [];
+    let width = 0;
     for (const kid of parent.kids) {
-      kid.x = x;
-      kid.wrapRow = 0;
-      x += kid.w + gapX;
-      placeKids(kid);
+      const next = row.length ? width + gapX + kid.w : kid.w;
+      if (row.length && next > maxWidth) {
+        rows.push(row);
+        row = [kid];
+        width = kid.w;
+      } else {
+        row.push(kid);
+        width = next;
+      }
+    }
+    if (row.length) rows.push(row);
+    return rows;
+  }
+  function bunchWidth(node) {
+    if (!node.kids.length) return node.w;
+    const rows = clusterRows(node, node.path ? 560 : Math.min(clusterMax, 760));
+    const childBunch = Math.max(...rows.map((row) => rowWidth(row)));
+    const descW = Math.max(0, ...node.kids.map((kid) => bunchWidth(kid)));
+    return Math.max(node.w, childBunch, descW);
+  }
+  function measureCluster(node, maxWidth) {
+    node.wrapRow = 0;
+    if (!node.kids.length) {
+      node.kidRows = [];
+      node.treeW = node.w;
+      node.treeH = node.h;
+      return;
+    }
+    for (const kid of node.kids) measureCluster(kid, Math.min(maxWidth, 620));
+    node.kidRows = clusterRows(node, node.path ? Math.min(maxWidth, 560) : Math.min(maxWidth, 760));
+    node.treeW = Math.max(node.w, bunchWidth(node));
+    const bunchH = node.kidRows.length * node.h + (node.kidRows.length - 1) * gapY;
+    const descH = Math.max(0, ...node.kids.map((kid) => kid.kids.length ? kid.treeH - kid.h : 0));
+    node.treeH = node.h + clusterGap + bunchH + (descH ? clusterGap + descH : 0);
+  }
+  function place(node, left, top) {
+    node.x = left + (node.treeW - node.w) / 2;
+    node.y = top;
+    if (!node.kidRows.length) return;
+    let y = top + node.h + clusterGap;
+    node.kidRows.forEach((row, rowIndex) => {
+      const width = rowWidth(row);
+      let x = left + (node.treeW - width) / 2;
+      for (const kid of row) {
+        kid.wrapRow = rowIndex;
+        kid.x = x;
+        kid.y = y;
+        x += kid.w + gapX;
+      }
+      y += node.h + gapY;
+    });
+    const descTop = y - gapY + clusterGap + 36;
+    for (const kid of node.kids) {
+      if (kid.kids.length) placeDescendants(kid, descTop);
+    }
+  }
+  function placeDescendants(node, top) {
+    let y = top;
+    node.kidRows.forEach((row, rowIndex) => {
+      const width = rowWidth(row);
+      let x = node.x + node.w / 2 - width / 2;
+      for (const kid of row) {
+        kid.wrapRow = rowIndex;
+        kid.x = x;
+        kid.y = y;
+        x += kid.w + gapX;
+      }
+      y += node.h + gapY;
+    });
+    const descTop = y - gapY + clusterGap;
+    for (const kid of node.kids) {
+      if (kid.kids.length) placeDescendants(kid, descTop);
     }
   }
 
-  const maxDepth = placed.reduce((max, node) => Math.max(max, node.depth), 0);
-  rootNode.kidRows = rowsFor(rootNode);
-  rootNode.wrapRow = 0;
-  let topX = padX;
-  for (const kid of rootNode.kids) {
-    kid.x = topX;
-    topX += kid.w + gapX;
-    placeKids(kid);
-  }
-  if (rootNode.kids.length) {
-    const left = rootNode.kids[0].x;
-    const right = rootNode.kids[rootNode.kids.length - 1].x + rootNode.kids[rootNode.kids.length - 1].w;
-    rootNode.x = (left + right) / 2 - rootNode.w / 2;
-  } else {
-    rootNode.x = padX;
-  }
+  padX = 16;
+  const clusterMax = Math.max(320, boxW - padX * 2);
+  measureCluster(rootNode, clusterMax);
+  place(rootNode, padX, padY);
   const minX = Math.min(...placed.map((node) => node.x));
   const maxX = Math.max(...placed.map((node) => node.x + node.w));
   let shiftX = minX < padX ? padX - minX : 0;
@@ -230,14 +278,6 @@ function renderMapTree(doc) {
   if (fittedWidth <= boxW) shiftX += (boxW - fittedWidth) / 2;
   if (shiftX) {
     for (const node of placed) node.x += shiftX;
-  }
-
-  let yCursor = padY;
-  for (let depth = 0; depth <= maxDepth; depth++) {
-    for (const node of placed.filter((item) => item.depth === depth)) {
-      node.y = yCursor;
-    }
-    yCursor += rowPitch + gapY;
   }
 
   const width = Math.max(boxW, Math.max(...placed.map((node) => node.x + node.w)) + padX);
@@ -260,7 +300,7 @@ function renderMapTree(doc) {
     inbound.forEach((item) => remember(item.from, doc.path, item.relation));
   }
   const citeEnds = [];
-  const height = Math.max(420, lowest + nodeH + 56);
+  const height = Math.max(420, lowest + nodeH + 72);
   const svg = svgEl("svg", {
     width: String(width),
     height: String(height),
@@ -272,13 +312,13 @@ function renderMapTree(doc) {
     const to = nodesByPath.get(pair.toKey);
     const fromCx = from.x + from.w / 2;
     const toCx = to.x + to.w / 2;
-    const sameRow = Math.abs(from.y - to.y) < 2;
+    const sameBand = Math.abs(from.y - to.y) < nodeH;
     const x1 = fromCx;
     const x2 = toCx;
-    const y1 = sameRow ? from.y + nodeH : (from.y < to.y ? from.y + nodeH : from.y);
-    const y2 = sameRow ? to.y + nodeH : (from.y < to.y ? to.y : to.y + nodeH);
-    const lift = sameRow ? 26 + (index % 4) * 7 : 0;
-    const mid = sameRow ? y1 + lift : (y1 + y2) / 2;
+    const y1 = sameBand ? from.y + nodeH : (from.y < to.y ? from.y + nodeH : from.y);
+    const y2 = sameBand ? to.y + nodeH : (from.y < to.y ? to.y : to.y + nodeH);
+    const lift = sameBand ? 26 + (index % 4) * 7 : 0;
+    const mid = sameBand ? Math.max(y1, y2) + lift : (y1 + y2) / 2;
     const edge = svgEl("path", {
       d: `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`,
       class: pair.order ? "edge-order" : "edge-ref",
