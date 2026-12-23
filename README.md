@@ -22,3 +22,5 @@ python3 -m http.server 8765
 python3 tools/build_map.py
 python3 tools/build_translations.py
 ```
+
+`build_translations.py` 只核对已有的仔细译文，不会重新生成机器翻译。

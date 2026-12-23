@@ -1,25 +1,25 @@
-# AGENTS.md——文档网站适配器
+# AGENTS.md — 文档网站适配器
 
-跟着[root instructions](../AGENTS.md),则[documentation standard](../docs/AGENTS.md)各位,还有[documentation workflow](../.agents/skills/dsh-doc-writing/SKILL.md)的各项活动
+遵循 [根说明](../AGENTS.md)、[文档标准](../docs/AGENTS.md) 与 [文档工作流](../.agents/skills/dsh-doc-writing/SKILL.md)。
 
-□ 保留此树上的文档内容
+## 不要把文档内容放进这棵树
 
-`website/`仅拥有VitePress配置,演示文稿资产,以及出版清单. 此文件是此子树中唯一维护的Markdown文件 。
+`website/` 只拥有 VitePress 配置、呈现资源与发布 manifest（元数据清单）。本文件是该子树中唯一维护的 Markdown 文件。
 
-在自己的作品中保留教义和生成的目录`docs/`霄门,然后通过[docs.ts](docs.ts)。从不添加区域、路由、 API, 或复制文档树, 如`website/zh-CN/`, `website/en/`,或`website/api/`.
+把规范行文与生成目录保留在其归属的 `docs/` 层级，再通过 [docs.ts](docs.ts) 暴露选定页面。绝不要新增语言区域、路由、API 或复制出来的文档树，例如 `website/zh-CN/`、`website/en/` 或 `website/api/`。
 
-投影机将可支配的Markdown写入被忽略的`website/.generated/`目录。 永远不要编辑或承诺`.generated/`, `.cache/`或,或者说,`.dist/`师曰.
+投影器把可丢弃的 Markdown 写入被忽略的 `website/.generated/` 目录。绝不要编辑或提交 `.generated/`、`.cache/` 或 `.dist/`。
 
-制作 这里是 VitePress 解析站点配置后, 在写文件前删除配置的输出目录 。 它们拒绝其词典路径或最近的母体逃离真实站点根的输出,并且不连接一个链接形状的输出而不是绕过它的目标. Raw-Markdown 排放再将构建时生成的文件视为占用,从不覆盖它们.
+生产构建会在 VitePress 解析站点配置之后、写入文件之前，删除已配置的输出目录。它们会拒绝词法路径或最近已存在父目录逃出真实站点根的输出，并对链接形态的输出执行取消链接，而不是遍历其目标。随后的原始 Markdown 发出，会把该次构建产出的文件视为已占用，并且从不覆盖它们。
 
-构建还释放每个路由的原始- Markdown 双(每个索引路由有一个父级别名)和一个根`llms.txt`索引输入`.dist/`因此,一个页面的 URL,减去任何线索的斜线,加`.md`把它当做平庸的马克当 两者都来源于构建时的发布表;在这断言树上也从来没有文件.
+构建还会把每条路由的原始 Markdown 孪生文件（每条 index 路由带一个父级别名）以及根 `llms.txt` 索引写入 `.dist/`，因此页面 URL 去掉任何尾部斜杠后再加上 `.md`，就会以纯 Markdown 提供该页。二者都在构建时从发布 manifest 派生；它们都绝不是这棵树中的文件。
 
-运行`pnpm docs:check`更改此子树后; 闸门拒绝在下方添加非褐色的Markdown`website/`。 。 。 。
+更改该子树后运行 `pnpm docs:check`；门禁会拒绝 `website/` 下额外的、未被忽略的 Markdown。
 
-使用投影器的 Markdown 动作`rawMarkdownPath`和场地基础,包括全部`index.md`路线。 复制抓取器携带`?dsh-raw=1`; 开发脚本导入仍然属于Vite. 将剪贴板工作保留在其启动手势和页寿命之内;[Markdown actions reference](.vitepress/theme/page-markdown-actions.ts)拥有浏览 我想知道 。
+内容页的 Markdown 动作使用投影器的 `rawMarkdownPath` 与站点 base，包括完整的 `index.md` 路由。复制请求携带 `?dsh-raw=1`；开发脚本导入仍属于 Vite。把剪贴板工作限制在其发起手势与页面生命周期之内；[Markdown 动作参考](.vitepress/theme/page-markdown-actions.ts) 拥有浏览器限制与验证。
 
-默认主题扩展在美人鱼图与独立内容图像之间共享一个全屏模式和泛/分区控制器. 保持增强与Markdown投影分离,并保存源元素. 图像必须装入,有非空的备选文本,并占用自己的段落;链接、内含、装饰和`data-no-zoom`图像保持其已有的相互作用。 图像视图通过100%控制显示内在大小 。 路由,语言,主题和源替换变化关闭了活动视图;主题处置释放了每个观察者,听众,以及滚动锁. 这个[viewer reference](.vitepress/theme/mermaid-viewer.ts)解释 SVG 隔离与验证.
+默认主题扩展在 Mermaid 图与独立内容图片之间，共享一个全屏模态框以及平移／缩放控制器。把增强与 Markdown 投影分开，并保留源元素。图片必须已加载、具有非空 alt 文本，并独占其所在段落；带链接、内联、装饰性以及 `data-no-zoom` 的图片保持其现有交互。图片视图通过 100% 控件暴露固有尺寸。路由、语言、主题与源替换变更会关闭当前视图；主题 dispose（资源释放）会释放每一个观察者、监听器与滚动锁。[查看器参考](.vitepress/theme/mermaid-viewer.ts) 说明 SVG 隔离与验证。
 
-原生代码组将其无线电控件保存在单独的表格中,因此复制的搜索节录无法清除页面所选择的平台. 搜索节录和MPA 构建显示每个命令基本上是块,因为标签切换不可用;[code-group adapter](.vitepress/code-groups.ts)联合国[focused tests](tests/code-groups.spec.ts)你不会要我和它和它在一起的
+原生代码组把其单选控件放在各自独立的表单中，因此复制的搜索摘录无法清除页面已选平台。搜索摘录与 MPA 构建会显示每一个命令块，因为无法切换标签；[代码组适配器](.vitepress/code-groups.ts) 及其 [聚焦测试](tests/code-groups.spec.ts) 拥有该行为。
 
-至少10个数据行的长表格会接收独立的文本过滤器和页面滚动标题. 过滤 较小的桌子保持不变。 继续过滤[theme adapter](.vitepress/theme/table-filter.ts),保留原生水平滚动,并留下原生的Markdown完成. 水合过程中插入的控件的初始散列导航账户 。 这个[focused tests](tests/table-filter.spec.ts)覆盖控制和生命周期的控制和寿命周期; 在生产浏览器构建中验证头头对齐和冷开式锚锚锁定链。
+至少有十行数据的长表格会获得独立的文本过滤器与随页面滚动的表头。过滤匹配可见单元格文本，忽略大小写与查询两侧空白，并保留原始行与链接；清空后恢复其顺序与可见性。较小的表格保持不变。把过滤保留在 [主题适配器](.vitepress/theme/table-filter.ts) 中，保留原生横向滚动，并让原始 Markdown 保持完整。初始 hash 导航须计入水合期间插入的控件。[聚焦测试](tests/table-filter.spec.ts) 覆盖控件与生命周期；在生产浏览器构建中验证表头对齐与冷打开的锚点链接。

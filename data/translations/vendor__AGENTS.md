@@ -1,7 +1,7 @@
-# AGENTS.md——销售包
+# AGENTS.md — Vendored 包
 
-此目录包含 Cordis 框架及其基础库的源文件副本,以及以下`im/`从佐藤里衍生出来的IM包.`vendor/README.md`持有 Cordis 集的表单、局部修改日志和同步程序;`vendor/im/README.md`对IM软件包也持有同样的文件。
+本目录包含 Cordis 框架及其基础库的源码 vendored 副本，以及 `im/` 下从 Satori 派生的 IM 包。`vendor/README.md` 保存 Cordis 集合的 manifest（元数据清单）、本地修改日志与同步程序；`vendor/im/README.md` 为 IM 包保存同样内容。
 
-** 不编辑`vendor/*/src/`或一个`vendor/im/*/src/`随意存档。 ** 在拥有该软件包的README的“本地修改”下,必须详细记录与上游的每一个本地差异,分类为Build(B)、U上游(U)或Patch(P) in`vendor/README.md`,或作为一个`I`输入`vendor/im/README.md`供应商`tsconfig.json`文件是例外——重新生成以适应单列堆积,它们可能被触动以进行类型检查策略的修改(例如,`noImplicitAny`(札萨克州 我们是州政府)
+**不要随意编辑 `vendor/*/src/` 或 `vendor/im/*/src/` 文件。** 每一处相对上游的本地分歧，都必须在拥有该包的 README 的 “Local modifications” 下详尽记录，并在 `vendor/README.md` 中分类为 Build (B)、Upstream (U) 或 Patch (P)，或在 `vendor/im/README.md` 中记为 `I` 条目。vendored 的 `tsconfig.json` 文件是例外——它们被重新生成为适配 monorepo 构建，并且可以为类型检查策略变更（例如 `noImplicitAny`）而改动。
 
-当变化不可避免时,在自有的README中遵循同步程序.
+当变更不可避免时，遵循所属 README 中的同步程序。
