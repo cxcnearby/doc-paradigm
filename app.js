@@ -71,11 +71,27 @@ function folderOf(path) {
   return i === -1 ? "" : path.slice(0, i);
 }
 
+function isChinesePath(path) {
+  return Boolean(path && path.endsWith(".zh.md"));
+}
+
+function englishPath(path) {
+  if (!isChinesePath(path)) return path;
+  const doc = state.byPath.get(path);
+  if (doc?.pairOf && state.byPath.has(doc.pairOf)) return doc.pairOf;
+  const english = path.slice(0, -6) + ".md";
+  return state.byPath.has(english) ? english : path;
+}
+
+function listedDocs() {
+  return state.catalog.docs.filter((doc) => !isChinesePath(doc.path));
+}
+
 function childrenOf(folderPath) {
   const prefix = folderPath ? folderPath + "/" : "";
   const folders = new Map();
   const files = [];
-  for (const doc of state.catalog.docs) {
+  for (const doc of listedDocs()) {
     if (folderPath && !doc.path.startsWith(prefix)) continue;
     const rest = folderPath ? doc.path.slice(prefix.length) : doc.path;
     if (!rest) continue;
@@ -157,20 +173,33 @@ function renderFolderGraph() {
   box.append(svg);
 }
 
+function citationSource(doc) {
+  const zh = doc.pairOf && isChinesePath(doc.pairOf) ? state.byPath.get(doc.pairOf) : null;
+  if (!zh) return doc;
+  return {
+    ...doc,
+    inbound: [...(doc.inbound || []), ...(zh.inbound || [])],
+    outbound: [...(doc.outbound || []), ...(zh.outbound || [])],
+  };
+}
+
 function uniqueNeighbors(doc) {
   const inbound = [];
   const seenIn = new Set();
   for (const item of doc.inbound || []) {
-    if (seenIn.has(item.from)) continue;
-    seenIn.add(item.from);
-    inbound.push(item);
+    const from = englishPath(item.from);
+    if (seenIn.has(from)) continue;
+    seenIn.add(from);
+    inbound.push({ ...item, from });
   }
   const outbound = [];
   const seenOut = new Set();
   for (const item of doc.outbound || []) {
-    if (!item.inMap || seenOut.has(item.target)) continue;
-    seenOut.add(item.target);
-    outbound.push(item);
+    if (!item.inMap) continue;
+    const target = englishPath(item.target);
+    if (seenOut.has(target)) continue;
+    seenOut.add(target);
+    outbound.push({ ...item, target });
   }
   return { inbound, outbound };
 }
@@ -319,7 +348,7 @@ function renderTree() {
   const q = $("tree-search").value.trim().toLowerCase();
   const nav = $("tree");
   nav.replaceChildren();
-  const rendered = renderTreeNode(folderTree(state.catalog.docs.map((d) => d.path)), q, "");
+  const rendered = renderTreeNode(folderTree(listedDocs().map((d) => d.path)), q, "");
   if (rendered) nav.append(rendered);
   markActive(state.current);
 }
@@ -337,7 +366,7 @@ function resolveTarget(fromPath, href) {
   const doc = state.byPath.get(fromPath);
   const hit = (doc?.outbound || []).find((item) => item.href === href || item.href.split("#")[0] === clean);
   if (hit) {
-    if (hit.inMap) return { type: "map", path: hit.target, relation: hit.relation || "reference" };
+    if (hit.inMap) return { type: "map", path: englishPath(hit.target), relation: hit.relation || "reference" };
     return { type: "offmap", path: hit.target };
   }
   const joined = clean.startsWith("/")
@@ -347,7 +376,7 @@ function resolveTarget(fromPath, href) {
         if (part === "." || part === "") return acc;
         return acc ? `${acc}/${part}` : part;
       }, folderOf(fromPath));
-  if (state.byPath.has(joined)) return { type: "map", path: joined, relation: "reference" };
+  if (state.byPath.has(joined)) return { type: "map", path: englishPath(joined), relation: "reference" };
   return { type: "offmap", path: joined || clean };
 }
 
@@ -447,9 +476,11 @@ async function showContent(doc) {
 async function openDoc(path, highlightPath) {
   const doc = state.byPath.get(path);
   if (!doc) return;
-  const canonical = doc.kind === "alias" ? state.byPath.get(doc.aliasOf) : doc;
+  const resolved = doc.kind === "alias" ? state.byPath.get(doc.aliasOf) : doc;
+  if (!resolved) return;
+  const canonical = isChinesePath(resolved.path) ? state.byPath.get(englishPath(resolved.path)) : resolved;
   if (!canonical) return;
-  state.current = highlightPath || canonical.path;
+  state.current = canonical.path;
   state.folderPath = folderOf(canonical.path);
   state.view = "translation";
   $("empty-state").hidden = true;
@@ -458,18 +489,8 @@ async function openDoc(path, highlightPath) {
   $("doc-title").textContent = canonical.title;
   $("doc-kind").textContent = `${KIND_LABEL[canonical.kind] || canonical.kind} · 文件夹：${folderOf(canonical.path) || "仓库根目录"}`;
   const pair = $("pair-switch");
-  if (canonical.pairOf && state.byPath.has(canonical.pairOf)) {
-    pair.hidden = false;
-    pair.replaceChildren();
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = canonical.path.endsWith(".zh.md") ? `打开英文页 ${canonical.pairOf}` : `打开中文对照 ${canonical.pairOf}`;
-    btn.addEventListener("click", () => openDoc(canonical.pairOf));
-    pair.append(btn);
-  } else {
-    pair.hidden = true;
-    pair.replaceChildren();
-  }
+  pair.hidden = true;
+  pair.replaceChildren();
   const note = $("doc-body-note");
   if (canonical.bodyNote === "archived-excerpt") {
     note.hidden = false;
@@ -484,7 +505,7 @@ async function openDoc(path, highlightPath) {
   history.replaceState(null, "", `#${encodeURIComponent(canonical.path)}`);
   markActive(state.current);
   renderFolderGraph();
-  renderCiteGraph(canonical);
+  renderCiteGraph(citationSource(canonical));
   renderTree();
   if (canonical.contentFile) await showContent(canonical);
 }
@@ -496,10 +517,10 @@ function renderMeta() {
     <div><dt>仓库</dt><dd><a href="${s.repo}" target="_blank" rel="noreferrer">${s.repo.replace("https://github.com/", "")}</a></dd></div>
     <div><dt>提交</dt><dd>${s.commit}</dd></div>
     <div><dt>时间</dt><dd>${s.commitTime}</dd></div>
-    <div><dt>文档</dt><dd>${c.documents} 份，其中中文对照 ${c.chineseDocuments || 0}，无对照译文 ${c.translations || 0}</dd></div>
+    <div><dt>文档</dt><dd>${listedDocs().length} 份英文文档；有中文对照 ${c.chineseDocuments || 0}，无对照译文 ${c.translations || 0}</dd></div>
   `;
   $("scope-note").textContent =
-    `有仓库中文对照的文档直接显示该 .zh.md 文件。没有中文对照的文档显示标明为译文的中文，并可查看英文原文。归档树展示 ${c.archivedTotal} 篇英文笔记及其已有中文对照；被引用的归档笔记打开全文，其余只显示摘录。未纳入产品用户手册、生成目录和大多数包 README。`;
+    `文件夹目录只列出英文文档。打开后默认显示仓库中文对照；没有对照时显示标明为译文的中文，并可查看英文原文。归档树展示 ${c.archivedTotal} 篇英文笔记；被引用的归档笔记打开全文，其余只显示摘录。未纳入产品用户手册、生成目录和大多数包 README。`;
 }
 
 async function boot() {
