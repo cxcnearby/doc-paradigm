@@ -151,11 +151,11 @@ function renderMapTree(doc) {
   const root = buildMapTree();
   const boxW = Math.max(640, box.clientWidth || 1200);
   const gapX = 3;
-  const gapY = 78;
-  const rowPitch = 30;
-  let padX = 5;
-  const padY = 28;
-  const nodeH = 30;
+  const gapY = 118;
+  const rowPitch = 40;
+  let padX = 4;
+  const padY = 36;
+  const nodeH = 40;
   const placed = [];
   const nodesByPath = new Map();
   const measure = document.createElement("canvas").getContext("2d");
@@ -176,7 +176,7 @@ function renderMapTree(doc) {
       wrapRow: 0,
       x: 0,
       y: 0,
-      w: Math.max(26, Math.ceil(measure.measureText(label).width) + 10),
+      w: Math.max(28, Math.ceil(measure.measureText(label).width) + 10),
       h: nodeH,
     };
     placed.push(placedNode);
@@ -192,7 +192,7 @@ function renderMapTree(doc) {
     return kids.reduce((sum, kid, index) => sum + kid.w + (index ? gapX : 0), 0);
   }
 
-  padX = 5;
+  padX = 4;
   function placeKids(parent) {
     parent.kidRows = rowsFor(parent);
     parent.wrapRow = 0;
@@ -260,7 +260,7 @@ function renderMapTree(doc) {
     inbound.forEach((item) => remember(item.from, doc.path, item.relation));
   }
   const citeEnds = [];
-  const height = Math.max(360, lowest + nodeH + 48);
+  const height = Math.max(420, lowest + nodeH + 56);
   const svg = svgEl("svg", {
     width: String(width),
     height: String(height),
@@ -273,18 +273,16 @@ function renderMapTree(doc) {
     const fromCx = from.x + from.w / 2;
     const toCx = to.x + to.w / 2;
     const sameRow = Math.abs(from.y - to.y) < 2;
-    const dir = toCx >= fromCx ? 1 : -1;
-    const slope = 8 + (index % 5) * 4;
-    const x1 = sameRow ? fromCx + dir * (from.w / 2 - 6) : fromCx;
-    const x2 = sameRow ? toCx - dir * (to.w / 2 - 6) : toCx;
+    const x1 = fromCx;
+    const x2 = toCx;
     const y1 = sameRow ? from.y + nodeH : (from.y < to.y ? from.y + nodeH : from.y);
-    const y2 = sameRow ? to.y + nodeH + slope : (from.y < to.y ? to.y : to.y + nodeH);
-    const edge = svgEl("line", {
-      x1: String(x1),
-      y1: String(y1),
-      x2: String(x2),
-      y2: String(y2),
+    const y2 = sameRow ? to.y + nodeH : (from.y < to.y ? to.y : to.y + nodeH);
+    const lift = sameRow ? 26 + (index % 4) * 7 : 0;
+    const mid = sameRow ? y1 + lift : (y1 + y2) / 2;
+    const edge = svgEl("path", {
+      d: `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`,
       class: pair.order ? "edge-order" : "edge-ref",
+      fill: "none",
     });
     const tip = svgEl("title");
     tip.textContent = `${pair.fromPath} → ${pair.toPath}`;
@@ -300,12 +298,13 @@ function renderMapTree(doc) {
     const y1 = node.y + node.h;
     for (const row of node.kidRows) {
       for (const child of row) {
-        svg.append(svgEl("line", {
-          x1: String(x1),
-          y1: String(y1),
-          x2: String(child.x + child.w / 2),
-          y2: String(child.y),
+        const x2 = child.x + child.w / 2;
+        const y2 = child.y;
+        const mid = (y1 + y2) / 2;
+        svg.append(svgEl("path", {
+          d: `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`,
           class: "tree-edge",
+          fill: "none",
         }));
       }
     }
@@ -321,20 +320,20 @@ function renderMapTree(doc) {
       y: String(node.y),
       width: String(node.w),
       height: String(node.h),
-      rx: "6",
+      rx: "12",
     }));
     const clipId = `clip-${placed.indexOf(node)}`;
     const clip = svgEl("clipPath", { id: clipId });
     clip.append(svgEl("rect", {
       x: String(node.x + 4),
-      y: String(node.y + 2),
+      y: String(node.y + 4),
       width: String(node.w - 8),
-      height: String(node.h - 4),
+      height: String(node.h - 8),
     }));
     svg.append(clip);
     const label = svgEl("text", {
       x: String(node.x + 5),
-      y: String(node.y + 20),
+      y: String(node.y + 26),
       "clip-path": `url(#${clipId})`,
     });
     const title = node.type === "folder" ? (node.path ? node.name : "/") : node.name;
