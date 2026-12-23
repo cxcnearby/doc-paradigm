@@ -49,6 +49,12 @@ function folderTree(paths) {
   return root;
 }
 
+function pairSortKey(path) {
+  if (path.endsWith(".zh.md")) return path.slice(0, -6) + ".md.1";
+  if (path.endsWith(".md")) return path + ".0";
+  return path;
+}
+
 function matchesQuery(doc, q) {
   if (!q) return true;
   const hay = `${doc.path} ${doc.title} ${doc.kind}`.toLowerCase();
@@ -61,7 +67,7 @@ function renderTreeNode(node, q, parentPath) {
   const files = node.files
     .map((p) => state.byPath.get(p))
     .filter((d) => matchesQuery(d, q))
-    .sort((a, b) => a.path.localeCompare(b.path));
+    .sort((a, b) => pairSortKey(a.path).localeCompare(pairSortKey(b.path)));
 
   for (const child of childFolders) {
     const childPath = parentPath ? `${parentPath}/${child.name}` : child.name;
@@ -84,7 +90,7 @@ function renderTreeNode(node, q, parentPath) {
   for (const doc of files) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = doc.kind === "alias" ? "alias-link" : "doc-link";
+    btn.className = doc.kind === "alias" ? "alias-link" : doc.lang === "zh" ? "doc-link zh-link" : "doc-link";
     btn.dataset.path = doc.path;
     const name = doc.path.split("/").pop();
     btn.textContent = name;
@@ -113,7 +119,7 @@ function renderTree() {
 }
 
 function markActive(path) {
-  for (const el of document.querySelectorAll(".doc-link, .alias-link")) {
+  for (const el of document.querySelectorAll(".doc-link, .alias-link, .zh-link")) {
     el.classList.toggle("active", el.dataset.path === path);
   }
 }
@@ -228,7 +234,21 @@ async function openDoc(path, highlightPath) {
   $("doc-view").hidden = false;
   $("doc-path").textContent = canonical.path + (doc.kind === "alias" ? `（由 ${doc.path} 打开）` : "");
   $("doc-title").textContent = canonical.title;
-  $("doc-kind").textContent = KIND_LABEL[canonical.kind] || canonical.kind;
+  const kindLabel = KIND_LABEL[canonical.kind] || canonical.kind;
+  $("doc-kind").textContent = canonical.lang === "zh" ? `${kindLabel} · 中文` : kindLabel;
+  const pair = $("pair-switch");
+  if (canonical.pairOf && state.byPath.has(canonical.pairOf)) {
+    pair.hidden = false;
+    pair.replaceChildren();
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = canonical.lang === "zh" ? `打开英文页 ${canonical.pairOf}` : `打开中文页 ${canonical.pairOf}`;
+    btn.addEventListener("click", () => openDoc(canonical.pairOf));
+    pair.append(btn);
+  } else {
+    pair.hidden = true;
+    pair.replaceChildren();
+  }
   const note = $("doc-body-note");
   if (canonical.bodyNote === "archived-excerpt") {
     note.hidden = false;
@@ -261,7 +281,7 @@ function renderMeta() {
     <div><dt>仓库</dt><dd><a href="${s.repo}" target="_blank" rel="noreferrer">${s.repo.replace("https://github.com/", "")}</a></dd></div>
     <div><dt>提交</dt><dd>${s.commit}</dd></div>
     <div><dt>时间</dt><dd>${s.commitTime}</dd></div>
-    <div><dt>文档</dt><dd>${c.documents} 份，其中归档 ${c.archivedTotal}（全文 ${c.archivedFull} / 摘录 ${c.archivedExcerpt}）</dd></div>
+    <div><dt>文档</dt><dd>${c.documents} 份，其中中文 ${c.chineseDocuments || 0}，归档英文 ${c.archivedTotal}（全文 ${c.archivedFull} / 摘录 ${c.archivedExcerpt}）</dd></div>
   `;
   $("scope-note").textContent = state.catalog.scope.archivedPolicy + " 未纳入：" + state.catalog.scope.omitted.join("；") + "。";
 }

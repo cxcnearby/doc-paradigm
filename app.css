@@ -90,6 +90,17 @@ body { min-height: 100vh; }
 }
 .doc-link:hover, .alias-link:hover, .doc-link.active { background: #e7eef6; }
 .alias-link { color: var(--muted); font-style: italic; }
+.zh-link { color: #0f5c45; }
+.pair-switch { margin: 0 0 10px; }
+.pair-switch button {
+  border: 1px solid var(--line);
+  background: #eef6f1;
+  color: #0f5c45;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font: inherit;
+}
 .badge {
   display: inline-block;
   margin-left: 4px;

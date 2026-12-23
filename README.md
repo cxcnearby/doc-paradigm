@@ -1,6 +1,6 @@
 # doc-paradigm
 
-DeepSeek Harness 文档体系地图。页面展示该仓库里约束编码代理改代码、改文档的项目开发文档，而不是产品运行手册。
+DeepSeek Harness 文档体系地图。页面展示该仓库里约束编码代理改代码、改文档的项目开发文档，而不是产品运行手册。有 `.zh.md` 对照的文档会在树中同时列出英文页和中文页，配对链接可以双向打开。`AGENTS.md` 按仓库原样只保留英文。
 
 标本提交：`9e7a0955611d0ce6ad198b8b750cbb90ee1d120b`（`deepseek-ai/deepseek-harness` `master`）。
 

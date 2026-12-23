@@ -132,6 +132,20 @@ def collect_paths() -> dict[str, dict]:
                 continue
             add(rel(p), "note", lifecycle=life, full_body=full)
 
+    english_paths = [path for path, meta in docs.items() if meta["kind"] != "alias"]
+    for path in english_paths:
+        zh = path[:-3] + ".zh.md" if path.endswith(".md") else None
+        if not zh:
+            continue
+        zh_src = SPECIMEN / zh
+        if not zh_src.exists():
+            continue
+        meta = docs[path]
+        extra = {k: v for k, v in meta.items() if k not in {"path", "kind"}}
+        add(zh, meta["kind"], lang="zh", pair_of=path, **extra)
+        docs[path]["lang"] = "en"
+        docs[path]["pair_of"] = zh
+
     return docs
 
 
@@ -163,7 +177,7 @@ def first_paragraph(text: str) -> str:
             if started:
                 break
             continue
-        if s.startswith("#") or s.startswith("|") or s.startswith("```") or s.startswith("English |"):
+        if s.startswith("#") or s.startswith("|") or s.startswith("```") or s.startswith("English |") or s.startswith("[English]"):
             if started:
                 break
             continue
@@ -180,7 +194,7 @@ def first_paragraph(text: str) -> str:
 
 
 def problem_excerpt(text: str) -> str:
-    m = re.search(r"^## Problem\s*\n+(.*?)(?=\n## |\Z)", text, re.S | re.M)
+    m = re.search(r"^## (?:Problem|问题)\s*\n+(.*?)(?=\n## |\Z)", text, re.S | re.M)
     if not m:
         return first_paragraph(text)
     chunk = m.group(1).strip()
@@ -252,9 +266,12 @@ def auto_summary(meta: dict, text: str, outbound_in_map: list[str]) -> dict:
         status_s = status.group(1).strip() if status else life
         problem = problem_excerpt(text)
         extra = f" Archived: {archived.group(1).strip()}。" if archived else ""
+        lang_note = "这是中文对照页。" if meta.get("lang") == "zh" else ""
+        pair = meta.get("pair_of")
+        pair_note = f"配对页是 {pair}。" if pair else ""
         return {
-            "purpose": f"Agent Note「{heading.replace('Agent Note: ', '')}」。Status: {status_s}。{extra}问题摘要：{problem}",
-            "routing": f"路径编码生命周期与类别。文内 Markdown 链接指向：{cites}。",
+            "purpose": f"{lang_note}Agent Note「{heading.replace('Agent Note: ', '')}」。Status: {status_s}。{extra}问题摘要：{problem}",
+            "routing": f"{pair_note}路径编码生命周期与类别。文内 Markdown 链接指向：{cites}。",
             "role": note_role(life),
         }
 
@@ -354,7 +371,7 @@ def excerpt_archived(text: str, path: str) -> str:
         "",
         "> 本页属于归档样本策略：地图展示完整归档树，但未收录每一份归档正文。下面只保留标题、状态和 Problem 摘要，均摘自该文件本身。",
         "",
-        "## Problem",
+        "## 问题" if path.endswith(".zh.md") else "## Problem",
         "",
         problem,
         "",
@@ -389,8 +406,12 @@ def cited_archived_targets(docs: dict[str, dict], bodies: dict[str, str]) -> set
         text = bodies.get(path, "")
         for link in extract_links(path, text):
             t = link["target"]
-            if t.startswith(".agents/notes/archived/") and t.endswith(".md") and not t.endswith("AGENTS.md"):
+            if t.startswith(".agents/notes/archived/") and t.endswith((".md", ".zh.md")) and not t.endswith("AGENTS.md"):
                 cited.add(t)
+                if t.endswith(".zh.md"):
+                    cited.add(t[: -len(".zh.md")] + ".md")
+                elif t.endswith(".md"):
+                    cited.add(t[: -len(".md")] + ".zh.md")
     return cited
 
 
@@ -425,6 +446,9 @@ def main() -> int:
     ):
         if extra in docs:
             cited_archived.add(extra)
+            zh_extra = extra[:-3] + ".zh.md"
+            if zh_extra in docs:
+                cited_archived.add(zh_extra)
 
     OUT_CONTENT.mkdir(parents=True, exist_ok=True)
     for old in OUT_CONTENT.glob("*"):
@@ -445,10 +469,16 @@ def main() -> int:
             in_map = target in path_set
             # Directory links: try README.md
             if not in_map:
-                readme = target.rstrip("/") + "/README.md"
+                readme_name = "README.zh.md" if path.endswith(".zh.md") else "README.md"
+                readme = target.rstrip("/") + "/" + readme_name
                 if readme in path_set:
                     target = readme
                     in_map = True
+                elif readme_name == "README.zh.md":
+                    fallback = target.rstrip("/") + "/README.md"
+                    if fallback in path_set:
+                        target = fallback
+                        in_map = True
             outbound.append(
                 {
                     "label": link["label"],
@@ -484,6 +514,18 @@ def main() -> int:
             summary = format_summary(standing[path])
         elif canonical in standing and meta["kind"] == "alias":
             summary = format_summary(standing[canonical])
+        elif meta.get("lang") == "zh" and meta.get("pair_of") in standing:
+            base = standing[meta["pair_of"]]
+            cites = "、".join(in_map_targets[:8]) if in_map_targets else "本文没有解析到地图内的 Markdown 链接"
+            if len(in_map_targets) > 8:
+                cites += f" 等 {len(in_map_targets)} 个目标"
+            summary = format_summary(
+                {
+                    "purpose": f"这是 {meta['pair_of']} 的中文对照页。{base['purpose']} 中文页首段：{first_paragraph(text)}",
+                    "routing": f"配对英文页是 {meta['pair_of']}。本中文页的 Markdown 链接指向：{cites}。{base['routing']}",
+                    "role": base["role"],
+                }
+            )
         else:
             summary = format_summary(auto_summary(meta, text, in_map_targets))
 
@@ -506,6 +548,10 @@ def main() -> int:
             entry["aliasOf"] = meta["alias_of"]
         if "lifecycle" in meta:
             entry["lifecycle"] = meta["lifecycle"]
+        if meta.get("lang"):
+            entry["lang"] = meta["lang"]
+        if meta.get("pair_of"):
+            entry["pairOf"] = meta["pair_of"]
         resolved_docs[path] = entry
 
     for path, entry in resolved_docs.items():
@@ -523,9 +569,10 @@ def main() -> int:
 
     catalog_docs.sort(key=lambda d: d["path"])
 
-    archived_total = sum(1 for d in catalog_docs if d.get("lifecycle") == "archived")
-    archived_full = sum(1 for d in catalog_docs if d.get("bodyNote") == "archived-cited-full")
-    archived_excerpt = sum(1 for d in catalog_docs if d.get("bodyNote") == "archived-excerpt")
+    archived_total = sum(1 for d in catalog_docs if d.get("lifecycle") == "archived" and d.get("lang") != "zh")
+    archived_full = sum(1 for d in catalog_docs if d.get("bodyNote") == "archived-cited-full" and d.get("lang") != "zh")
+    archived_excerpt = sum(1 for d in catalog_docs if d.get("bodyNote") == "archived-excerpt" and d.get("lang") != "zh")
+    chinese_total = sum(1 for d in catalog_docs if d.get("lang") == "zh")
 
     catalog = {
         "specimen": {
@@ -544,15 +591,16 @@ def main() -> int:
                 "title/status/Problem excerpts extracted from the files, not the full body."
             ),
             "omitted": [
-                "Chinese .zh.md counterparts, except as pairing rules in docs/i18n/README.md",
                 "snapshot fixture AGENTS.md files under snapshots/session/",
                 "the full product manual: docs/user/, generated catalogs, upgrade guides, persistence catalogs",
                 "the remaining ~497 package READMEs; contract rules live in packages/README.md and docs/cookbook/adding-a-package.md, with session-persistence-jsonl as the format example",
+                "Chinese pages are included only when the specimen actually has a .zh.md counterpart; AGENTS.md and other English-only instruction files stay English-only",
             ],
         },
         "counts": {
             "documents": len(catalog_docs),
             "withBody": sum(1 for d in catalog_docs if d["hasBody"]),
+            "chineseDocuments": chinese_total,
             "archivedTotal": archived_total,
             "archivedFull": archived_full,
             "archivedExcerpt": archived_excerpt,
