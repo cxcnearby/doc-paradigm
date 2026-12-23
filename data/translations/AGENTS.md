@@ -126,4 +126,4 @@ Windows 打包/签名：[required reading](apps/desktop/windows-signing/README.m
 
 ## Vendoring 政策
 
-`vendor/` 包是钉住的源码副本（清单和上游 SHA 在 [vendor/README.md](vendor/README.md)）。按其中的同步步骤更新；重新应用或退役已记录的本地修改；重新运行 `pnpm run test && pnpm run build`。
+`vendor/` 包是固定版本的源码副本（清单和上游 SHA 在 [vendor/README.md](vendor/README.md)）。按其中的同步步骤更新；重新应用或退役已记录的本地修改；重新运行 `pnpm run test && pnpm run build`。

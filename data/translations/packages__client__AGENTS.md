@@ -6,7 +6,7 @@
 
 ## Slot、响应式与组件纪律
 
-[客户端组件规则](../../docs/defensive-patterns/client-components.md) 和 [Slots](../../docs/subsystems/slots.md) 拥有以下评审规则：窄注入、组件从不看见 `ctx`/React 上下文/手工订阅、禁止 ReactNode props、稳定的函数组件、存储边界、`useResource`、`useLayoutEffect`/effect 禁令、key 身份，以及共享层隔离。客户端特有的长期约束如下：
+[客户端组件规则](../../docs/defensive-patterns/client-components.md) 和 [Slots](../../docs/subsystems/slots.md) 负责以下评审规则：窄注入、组件从不看见 `ctx`/React 上下文/手工订阅、禁止 ReactNode props、稳定的函数组件、存储边界、`useResource`、`useLayoutEffect`/effect 禁令、key 身份，以及共享层隔离。客户端特有的长期约束如下：
 
 1. **注册与 slot 命名：** 扩展位置（`<domain>.<entry>.<hole>`）使用 `ctx.slots.register({ name, children?, store?, inject? }, Component)`，可复用装配使用 `ctx.slots.registerFactory()`（[适用范围](ui-slots/README.md#reusable-component-factories)）。只有外壳渲染 `'root'`。`children` 既是声明也是授权：渲染未声明的 slot，或声明重复项，都会在加载时失败。
 2. **派生 props 与数据访问阶梯：** 组件 props 只能从五个派生份额取类型（`PropsRuntime<K>`、`PropsRenderSlots<S>`、`PropsRenderFactories`、`PropsStore<H>`、注入面；工厂使用 `Factory*PropsOf`），绝不要手写派生成员的类型。按以下顺序解析响应式数据：框架钩子（固定提供的钩子，以及通过 provide/inject 绑定的 `use<Name>`）→ 已声明存储（`useStore`/`actions`）→ 注入回调 → 需要新的框架扩展点时再提出。

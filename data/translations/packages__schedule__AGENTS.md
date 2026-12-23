@@ -3,7 +3,7 @@
 这些规则补充仓库与包说明，适用于 `packages/schedule/*`。
 
 - 保持 `schedule` 领域、后端路由、信封与整单元布局。版本 2 通过 `compatibleVersions` 接受版本 1；读取从不写入，编辑时按当前格式存储所选行。当前版本信封可以包含未被改动的较旧行。没有导入器，也没有单独的迁移存储。
-- 每条计时记录有一种常规种类：`after`、`at`、`every`、`daily`、`weekly`、`cron` 或 `rrule`。Cron 表达式与时区保持权威。共享的 `dsh-util-time` 拥有纯 Cron/RRULE 解析与有界发生算术；Schedule 拥有任务策略与领域错误。
+- 每条计时记录有一种常规种类：`after`、`at`、`every`、`daily`、`weekly`、`cron` 或 `rrule`。Cron 表达式与时区保持权威。共享的 `dsh-util-time` 负责纯 Cron/RRULE 解析与有界发生算术；Schedule 负责任务策略与领域错误。
 - 对 Browser 与 agent（智能体）调用方使用同一套管理 API。读取与删除从不激活会话。变更通知在提交之后单独运行，作为发给已加载相关 agent 的、不唤醒的下一步消息。
 - 存储显式投递目标。当存在目标时，忽略旧的顶层 `sessionId`；没有目标时，使用该绑定，或默认到稳定的保留目标 `new_once`。绝不要写入旧的顶层绑定。当新元数据的历史值未知时，保持其为可选。
 - 目标是一个已有会话、一个保留并复用的新会话，或每次投递一个新会话。在不激活的情况下校验已有会话；进入待触发状态时，会在变更 FIFO 内重新检查可用性。在创建 `new` 目标之前持久化 `pendingDelivery`。带有 `session` 目标的到期重复任务一起批处理；After 与 At 使用单独消息。
