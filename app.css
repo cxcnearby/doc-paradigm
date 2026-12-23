@@ -66,22 +66,24 @@ body { min-height: 100vh; }
 .graphic-card h2 { margin: 0 0 4px; font-size: 1rem; }
 .graph {
   overflow: auto;
-  min-height: 320px;
-  max-height: 560px;
+  min-height: 280px;
+  max-height: 680px;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 6px;
 }
 .graph svg { display: block; }
 .graph .node { cursor: pointer; }
-.graph .node rect { fill: #f7f1e6; stroke: #cbbba4; }
-.graph .node.folder rect { fill: #eef3f8; stroke: #9bb6d4; }
-.graph .node.current rect { fill: #d9e7f6; stroke: #0b4f8a; stroke-width: 2; }
+.graph .node rect { fill: #f7f1e6; stroke: #b7a48c; stroke-width: 1.2; }
+.graph .node.folder rect { fill: #eef3f8; stroke: #7ea0c4; }
+.graph .node.on-path rect { stroke: #8a3b12; stroke-width: 1.8; }
+.graph .node.current rect { fill: #d9e7f6; stroke: #0b4f8a; stroke-width: 2.2; }
 .graph .node text { font-size: 11px; fill: #1d1a16; }
 .graph .node .path-label { font-size: 10px; fill: #5e584e; }
-.graph .tree-edge { stroke: #cbbba4; stroke-width: 1.2; }
-.graph .edge-order { stroke: #9a3412; stroke-width: 2.2; }
-.graph .edge-ref { stroke: #6f675c; stroke-width: 1.6; }
+.graph .tree-edge { stroke: #4a433a; stroke-width: 1.8; }
+.graph .edge-order { stroke: #9a3412; stroke-width: 2; }
+.graph .edge-ref { stroke: #2f6f9f; stroke-width: 1.5; }
+.graph .edge-order, .graph .edge-ref { cursor: pointer; }
 .graph .crumb { cursor: pointer; fill: #0b4f8a; font-size: 12px; }
 
 .layout {

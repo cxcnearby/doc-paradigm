@@ -139,103 +139,220 @@ function visibleAnchor(path, nodesByPath) {
   return "";
 }
 
+function onCurrentPath(nodePath) {
+  if (!state.current) return nodePath === "";
+  if (nodePath === "" || nodePath === state.current) return true;
+  return state.current.startsWith(nodePath + "/");
+}
+
+function fitLabel(text, maxChars) {
+  if (text.length <= maxChars) return text;
+  return text.slice(0, Math.max(1, maxChars - 1)) + "…";
+}
+
 function renderMapTree(doc) {
   const box = $("map-tree");
   box.replaceChildren();
   const root = buildMapTree();
-  const nodeW = 168;
-  const nodeH = 42;
-  const gapX = 18;
-  const gapY = 78;
-  let cursor = 0;
+  const boxW = Math.max(640, box.clientWidth || 1200);
+  const gapX = 10;
+  const gapY = 72;
+  const rowPitch = 58;
+  const padX = 18;
+  const padY = 16;
+  const nodeH = 46;
+  const nodeW = 142;
+  const wrapAt = 6;
+  const rootWrap = Math.max(4, Math.floor((boxW - padX * 2 + gapX) / (nodeW + gapX)));
   const placed = [];
   const nodesByPath = new Map();
 
-  function layout(node, depth) {
+  function collect(node, depth) {
     const expanded = node.type === "folder" && state.expanded.has(node.path);
-    const kids = expanded ? node.children : [];
-    let x;
-    if (!kids.length) {
-      x = cursor;
-      cursor += nodeW + gapX;
-    } else {
-      const xs = kids.map((child) => layout(child, depth + 1));
-      x = (xs[0] + xs[xs.length - 1]) / 2;
-    }
-    const placedNode = { ...node, x, y: depth * gapY, kids };
+    const kids = expanded ? node.children.map((child) => collect(child, depth + 1)) : [];
+    const placedNode = { ...node, depth, kids, kidRows: [], wrapRow: 0, x: 0, y: 0 };
     placed.push(placedNode);
     nodesByPath.set(node.path, placedNode);
-    return x;
+    return placedNode;
   }
-  layout(root, 0);
+  const rootNode = collect(root, 0);
 
-  const width = Math.max(720, cursor + 24);
-  const height = Math.max(280, (Math.max(...placed.map((n) => n.y)) || 0) + nodeH + 48);
-  const svg = svgEl("svg", { width: String(width), height: String(height) });
+  function rowsFor(parent) {
+    if (!parent.kids.length) return [];
+    const limit = parent.depth === 0 ? rootWrap : wrapAt;
+    if (parent.kids.length <= limit) return [parent.kids];
+    const rows = [];
+    for (let i = 0; i < parent.kids.length; i += limit) rows.push(parent.kids.slice(i, i + limit));
+    return rows;
+  }
 
-  for (const node of placed) {
-    for (const child of node.kids) {
-      const childPlaced = nodesByPath.get(child.path);
-      const x1 = node.x + nodeW / 2 + 12;
-      const y1 = node.y + nodeH + 8;
-      const x2 = childPlaced.x + nodeW / 2 + 12;
-      const y2 = childPlaced.y + 8;
-      const midY = (y1 + y2) / 2;
-      const line = svgEl("path", {
-        d: `M ${x1} ${y1} V ${midY} H ${x2} V ${y2}`,
-        class: "tree-edge",
-        fill: "none",
-      });
-      svg.append(line);
+  function placeRow(kids, centerX) {
+    if (!kids.length) return;
+    const span = kids.length * nodeW + (kids.length - 1) * gapX;
+    let x = centerX - span / 2;
+    for (const kid of kids) {
+      kid.x = x;
+      x += nodeW + gapX;
     }
   }
+
+  function shiftNodes(nodes, dx) {
+    for (const node of nodes) node.x += dx;
+  }
+
+  rootNode.kidRows = rowsFor(rootNode);
+  rootNode.x = 0;
+  placeRow(rootNode.kids, rootNode.x + nodeW / 2);
+
+  const maxDepth = placed.reduce((max, node) => Math.max(max, node.depth), 0);
+  const rowsAtDepth = [1];
+  for (let depth = 1; depth <= maxDepth; depth++) {
+    const parents = placed.filter((node) => node.depth === depth - 1 && node.kids.length);
+    let depthRows = 1;
+    for (const parent of parents) {
+      parent.kidRows = rowsFor(parent);
+      depthRows = Math.max(depthRows, parent.kidRows.length);
+      parent.kidRows.forEach((row, rowIndex) => {
+        placeRow(row, parent.x + nodeW / 2);
+        for (const kid of row) kid.wrapRow = rowIndex;
+      });
+    }
+    rowsAtDepth[depth] = depthRows;
+    for (let rowIndex = 0; rowIndex < depthRows; rowIndex++) {
+      const groups = parents
+        .map((parent) => parent.kidRows[rowIndex])
+        .filter((row) => row && row.length)
+        .sort((a, b) => a[0].x - b[0].x);
+      for (let i = 1; i < groups.length; i++) {
+        const prevRight = groups[i - 1][groups[i - 1].length - 1].x + nodeW;
+        const overlap = prevRight + gapX * 2 - groups[i][0].x;
+        if (overlap > 0) shiftNodes(groups[i], overlap);
+      }
+    }
+  }
+
+  let yCursor = padY;
+  for (let depth = 0; depth <= maxDepth; depth++) {
+    for (const node of placed.filter((item) => item.depth === depth)) {
+      node.y = yCursor + node.wrapRow * rowPitch;
+    }
+    yCursor += (rowsAtDepth[depth] || 1) * rowPitch + (gapY - nodeH);
+  }
+
+  const minX = Math.min(...placed.map((node) => node.x));
+  const shiftX = padX - minX;
+  for (const node of placed) node.x += shiftX;
+  if (rootNode.kids.length) {
+    const left = Math.min(...rootNode.kids.map((kid) => kid.x));
+    const right = Math.max(...rootNode.kids.map((kid) => kid.x)) + nodeW;
+    rootNode.x = (left + right) / 2 - nodeW / 2;
+  }
+
+  const width = Math.max(720, Math.max(...placed.map((node) => node.x)) + nodeW + padX);
+  const lowest = Math.max(...placed.map((node) => node.y));
+  const citeLane = lowest + nodeH + 28;
+  const height = Math.max(300, citeLane + 32);
+  const svg = svgEl("svg", {
+    width: String(width),
+    height: String(height),
+    role: "img",
+  });
 
   if (doc) {
     const { inbound, outbound } = uniqueNeighbors(citationSource(doc));
-    const drawCite = (fromPath, toPath, relation, index) => {
-      const from = nodesByPath.get(visibleAnchor(fromPath, nodesByPath));
-      const to = nodesByPath.get(visibleAnchor(toPath, nodesByPath));
+    const drawn = new Set();
+    const drawCite = (fromPath, toPath, relation) => {
+      const fromKey = visibleAnchor(fromPath, nodesByPath);
+      const toKey = visibleAnchor(toPath, nodesByPath);
+      const from = nodesByPath.get(fromKey);
+      const to = nodesByPath.get(toKey);
       if (!from || !to || from === to) return;
-      const order = relation && relation !== "reference";
-      const x1 = from.x + nodeW / 2 + 12;
-      const y1 = from.y + nodeH + 8;
-      const x2 = to.x + nodeW / 2 + 12;
-      const y2 = to.y + 8;
-      const lift = 18 + (index % 6) * 6;
+      const order = Boolean(relation && relation !== "reference");
+      const key = `${fromKey}|${toKey}|${order ? "order" : "ref"}`;
+      if (drawn.has(key)) return;
+      drawn.add(key);
+      const x1 = from.x + nodeW / 2;
+      const y1 = from.y + nodeH;
+      const x2 = to.x + nodeW / 2;
+      const y2 = to.y + nodeH;
+      const lane = citeLane + (drawn.size % 5) * 4;
       const edge = svgEl("path", {
-        d: `M ${x1} ${y1} C ${x1} ${y1 + lift}, ${x2} ${y2 - lift}, ${x2} ${y2}`,
+        d: `M ${x1} ${y1} C ${x1} ${lane}, ${x2} ${lane}, ${x2} ${y2}`,
         class: order ? "edge-order" : "edge-ref",
         fill: "none",
       });
+      const tip = svgEl("title");
+      tip.textContent = `${fromPath} → ${toPath}`;
+      edge.append(tip);
       edge.addEventListener("click", () => openDoc(toPath));
       svg.append(edge);
     };
-    outbound.forEach((item, index) => drawCite(doc.path, item.target, item.relation, index));
-    inbound.forEach((item, index) => drawCite(item.from, doc.path, item.relation, index + outbound.length));
+    outbound.forEach((item) => drawCite(doc.path, item.target, item.relation));
+    inbound.forEach((item) => drawCite(item.from, doc.path, item.relation));
   }
 
   for (const node of placed) {
-    const g = svgEl("g", {
-      class: `node ${node.type}${state.current === node.path ? " current" : ""}`,
-    });
+    if (!node.kidRows.length) continue;
+    const spineX = node.x + nodeW / 2;
+    let fromY = node.y + nodeH;
+    for (const row of node.kidRows) {
+      const busY = row[0].y - 14;
+      const centers = row.map((child) => child.x + nodeW / 2);
+      const left = Math.min(spineX, ...centers);
+      const right = Math.max(spineX, ...centers);
+      svg.append(svgEl("path", {
+        d: `M ${spineX} ${fromY} V ${busY} M ${left} ${busY} H ${right}`,
+        class: "tree-edge",
+        fill: "none",
+      }));
+      for (const child of row) {
+        const x2 = child.x + nodeW / 2;
+        svg.append(svgEl("path", {
+          d: `M ${x2} ${busY} V ${child.y}`,
+          class: "tree-edge",
+          fill: "none",
+        }));
+      }
+      fromY = busY;
+    }
+  }
+
+  for (const node of placed) {
+    const classes = ["node", node.type];
+    if (state.current === node.path) classes.push("current");
+    else if (onCurrentPath(node.path)) classes.push("on-path");
+    const g = svgEl("g", { class: classes.join(" ") });
     g.append(svgEl("rect", {
-      x: String(node.x + 12),
-      y: String(node.y + 8),
+      x: String(node.x),
+      y: String(node.y),
       width: String(nodeW),
       height: String(nodeH),
       rx: "6",
     }));
-    const label = svgEl("text", { x: String(node.x + 20), y: String(node.y + 24) });
-    const text = node.type === "folder" ? (node.path ? node.name : "/") : node.path;
-    label.textContent = text.length > 30 ? "…" + text.slice(-29) : text;
+    const clipId = `clip-${placed.indexOf(node)}`;
+    const clip = svgEl("clipPath", { id: clipId });
+    clip.append(svgEl("rect", {
+      x: String(node.x + 6),
+      y: String(node.y + 2),
+      width: String(nodeW - 12),
+      height: String(nodeH - 4),
+    }));
+    svg.append(clip);
+    const label = svgEl("text", {
+      x: String(node.x + 8),
+      y: String(node.y + 19),
+      "clip-path": `url(#${clipId})`,
+    });
+    const title = node.type === "folder" ? (node.path ? node.name : "/") : node.name;
+    label.textContent = fitLabel(title, 20);
     g.append(label);
-    const sub = svgEl("text", { x: String(node.x + 20), y: String(node.y + 38) });
+    const sub = svgEl("text", {
+      x: String(node.x + 8),
+      y: String(node.y + 35),
+      "clip-path": `url(#${clipId})`,
+    });
     sub.setAttribute("class", "path-label");
-    if (node.type === "folder") {
-      sub.textContent = node.path || "/";
-    } else {
-      sub.textContent = node.path.length > 32 ? "…" + node.path.slice(-31) : node.path;
-    }
+    sub.textContent = fitLabel(node.path || "/", 22);
     g.append(sub);
     const tip = svgEl("title");
     tip.textContent = node.path || "/";
@@ -253,11 +370,12 @@ function renderMapTree(doc) {
     svg.append(g);
   }
   box.append(svg);
-  const currentNode = state.current ? nodesByPath.get(state.current) : null;
-  if (currentNode) {
-    box.scrollTop = Math.max(0, currentNode.y - 40);
-    box.scrollLeft = Math.max(0, currentNode.x - 80);
-  }
+
+  const currentNode = state.current ? nodesByPath.get(state.current) : rootNode;
+  const focus = currentNode || rootNode;
+  box.scrollTop = 0;
+  if (width <= box.clientWidth + 8) box.scrollLeft = 0;
+  else box.scrollLeft = Math.max(0, focus.x + nodeW / 2 - box.clientWidth / 2);
 }
 
 function citationSource(doc) {
