@@ -159,8 +159,8 @@ function renderMapTree(doc) {
   const rowPitch = 76;
   const padX = 28;
   const padY = 24;
-  const nodeH = 40;
-  const nodeW = 196;
+  const nodeH = 44;
+  const nodeW = 204;
   const wrapAt = 6;
   const placed = [];
   const nodesByPath = new Map();
@@ -350,7 +350,7 @@ function renderMapTree(doc) {
     svg.append(clip);
     const label = svgEl("text", {
       x: String(node.x + 12),
-      y: String(node.y + 25),
+      y: String(node.y + 28),
       "clip-path": `url(#${clipId})`,
     });
     const title = node.type === "folder" ? (node.path ? node.name : "/") : node.name;
@@ -373,11 +373,33 @@ function renderMapTree(doc) {
   }
   box.append(svg);
 
-  const currentNode = state.current ? nodesByPath.get(state.current) : rootNode;
-  const focus = currentNode || rootNode;
+  const branch = [rootNode];
+  if (state.current) {
+    const parts = state.current.split("/");
+    let acc = "";
+    for (const part of parts) {
+      acc = acc ? `${acc}/${part}` : part;
+      const node = nodesByPath.get(acc);
+      if (node) branch.push(node);
+    }
+    const parentNode = nodesByPath.get(folderOf(state.current));
+    if (parentNode) {
+      for (const kid of parentNode.kids) branch.push(kid);
+    }
+  }
+  const branchLeft = Math.min(...branch.map((node) => node.x));
+  const branchRight = Math.max(...branch.map((node) => node.x + nodeW));
+  const branchWidth = branchRight - branchLeft;
   box.scrollTop = 0;
-  if (width <= box.clientWidth + 8) box.scrollLeft = 0;
-  else box.scrollLeft = Math.max(0, focus.x + nodeW / 2 - box.clientWidth / 2);
+  if (width <= box.clientWidth + 8) {
+    box.scrollLeft = 0;
+  } else if (branchWidth <= box.clientWidth) {
+    box.scrollLeft = Math.max(0, branchLeft - (box.clientWidth - branchWidth) / 2);
+  } else {
+    const currentNode = state.current ? nodesByPath.get(state.current) : rootNode;
+    const focus = currentNode || rootNode;
+    box.scrollLeft = Math.max(0, focus.x + nodeW / 2 - box.clientWidth / 2);
+  }
 }
 
 function citationSource(doc) {

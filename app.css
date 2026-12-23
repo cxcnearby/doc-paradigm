@@ -72,13 +72,13 @@ body { min-height: 100vh; }
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-.graph svg { display: block; }
+.graph svg { display: block; max-width: none; }
 .graph .node { cursor: pointer; }
 .graph .node rect { fill: #f7f1e6; stroke: #b7a48c; stroke-width: 1.2; }
 .graph .node.folder rect { fill: #eef3f8; stroke: #7ea0c4; }
 .graph .node.on-path rect { stroke: #8a3b12; stroke-width: 1.8; }
 .graph .node.current rect { fill: #d9e7f6; stroke: #0b4f8a; stroke-width: 2.2; }
-.graph .node text { font-size: 13px; fill: #1d1a16; }
+.graph .node text { font-size: 14px; fill: #1d1a16; }
 .graph .tree-edge { stroke: #4a433a; stroke-width: 1.8; }
 .graph .edge-order { stroke: #9a3412; stroke-width: 1.6; }
 .graph .edge-ref { stroke: #2f6f9f; stroke-width: 1.25; }
