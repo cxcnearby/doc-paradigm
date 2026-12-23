@@ -15,28 +15,28 @@ const KIND_LABEL = {
 };
 
 const FOLDER_LABEL = {
-  docs: "docs/ · 文档",
-  ".agents": ".agents/ · 代理笔记与 skill",
-  packages: "packages/ · 包",
-  scripts: "scripts/ · 脚本",
-  vendor: "vendor/ · 第三方源码",
-  website: "website/ · 文档网站适配",
-  ".github": ".github/ · 持续集成",
-  benchmarks: "benchmarks/ · 性能门禁",
-  snapshots: "snapshots/ · 会话快照",
-  native: "native/ · 原生模块",
-  apps: "apps/ · 应用",
-  notes: "notes/ · Agent Notes",
-  skills: "skills/ · 开发 skill",
-  "core-guidelines": "core-guidelines/ · 核心编码规则",
-  "defensive-patterns": "defensive-patterns/ · 防御性规则",
-  subsystems: "subsystems/ · 子系统参考",
-  cookbook: "cookbook/ · 操作手册",
-  i18n: "i18n/ · 双语合同",
-  proposed: "proposed/ · 提案",
-  implemented: "implemented/ · 已落地",
-  rejected: "rejected/ · 已拒绝",
-  archived: "archived/ · 已归档",
+  docs: "docs 文档",
+  ".agents": ".agents 笔记与 skill",
+  packages: "packages 包",
+  scripts: "scripts 脚本",
+  vendor: "vendor 第三方源码",
+  website: "website 网站适配",
+  ".github": ".github 持续集成",
+  benchmarks: "benchmarks 性能门禁",
+  snapshots: "snapshots 会话快照",
+  native: "native 原生模块",
+  apps: "apps 应用",
+  notes: "notes 笔记",
+  skills: "skills skill",
+  "core-guidelines": "核心编码规则",
+  "defensive-patterns": "防御性规则",
+  subsystems: "子系统参考",
+  cookbook: "操作手册",
+  i18n: "双语合同",
+  proposed: "提案",
+  implemented: "已落地",
+  rejected: "已拒绝",
+  archived: "已归档",
 };
 
 const REL_LABEL = {
@@ -50,6 +50,8 @@ const state = {
   catalog: null,
   byPath: new Map(),
   current: null,
+  folderPath: "",
+  view: "translation",
 };
 
 function $(id) {
@@ -66,21 +68,185 @@ function escapeHtml(s) {
 
 function folderOf(path) {
   const i = path.lastIndexOf("/");
-  return i === -1 ? "仓库根目录" : path.slice(0, i) + "/";
+  return i === -1 ? "" : path.slice(0, i);
+}
+
+function childrenOf(folderPath) {
+  const prefix = folderPath ? folderPath + "/" : "";
+  const folders = new Map();
+  const files = [];
+  for (const doc of state.catalog.docs) {
+    if (folderPath && !doc.path.startsWith(prefix)) continue;
+    const rest = folderPath ? doc.path.slice(prefix.length) : doc.path;
+    if (!rest) continue;
+    const slash = rest.indexOf("/");
+    if (slash === -1) files.push(doc);
+    else {
+      const name = rest.slice(0, slash);
+      const child = prefix + name;
+      folders.set(child, (folders.get(child) || 0) + 1);
+    }
+  }
+  return {
+    folders: [...folders.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+    files: files.sort((a, b) => a.path.localeCompare(b.path)),
+  };
+}
+
+function svgEl(name, attrs = {}) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function renderFolderGraph() {
+  const box = $("folder-graph");
+  box.replaceChildren();
+  const { folders, files } = childrenOf(state.folderPath);
+  const items = [
+    ...folders.map(([path, count]) => ({ type: "folder", path, label: FOLDER_LABEL[path.split("/").pop()] || path.split("/").pop(), count })),
+    ...files.map((doc) => ({ type: "file", path: doc.path, label: doc.path.split("/").pop(), doc })),
+  ];
+  const cols = 4;
+  const w = 168;
+  const h = 46;
+  const gapX = 12;
+  const gapY = 12;
+  const rows = Math.max(1, Math.ceil(items.length / cols));
+  const svg = svgEl("svg", {
+    width: String(24 + cols * (w + gapX)),
+    height: String(36 + rows * (h + gapY)),
+  });
+
+  const crumb = svgEl("text", { x: "12", y: "18", class: "crumb" });
+  crumb.textContent = state.folderPath ? `返回上级 · ${state.folderPath}/` : "仓库根目录";
+  crumb.addEventListener("click", () => {
+    if (!state.folderPath) return;
+    state.folderPath = folderOf(state.folderPath);
+    renderFolderGraph();
+  });
+  svg.append(crumb);
+
+  items.forEach((item, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = 12 + col * (w + gapX);
+    const y = 28 + row * (h + gapY);
+    const g = svgEl("g", { class: `node ${item.type}${state.current === item.path ? " current" : ""}` });
+    g.append(svgEl("rect", { x: String(x), y: String(y), width: String(w), height: String(h), rx: "6" }));
+    const title = svgEl("text", { x: String(x + 8), y: String(y + 20) });
+    title.textContent = item.label.length > 22 ? item.label.slice(0, 21) + "…" : item.label;
+    g.append(title);
+    const sub = svgEl("text", { x: String(x + 8), y: String(y + 36) });
+    sub.textContent = item.type === "folder" ? `${item.count} 份文档` : "打开文档";
+    g.append(sub);
+    g.addEventListener("click", () => {
+      if (item.type === "folder") {
+        state.folderPath = item.path;
+        renderFolderGraph();
+      } else {
+        openDoc(item.doc.kind === "alias" ? item.doc.aliasOf : item.doc.path, item.doc.path);
+      }
+    });
+    svg.append(g);
+  });
+  box.append(svg);
+}
+
+function uniqueNeighbors(doc) {
+  const inbound = [];
+  const seenIn = new Set();
+  for (const item of doc.inbound || []) {
+    if (seenIn.has(item.from)) continue;
+    seenIn.add(item.from);
+    inbound.push(item);
+  }
+  const outbound = [];
+  const seenOut = new Set();
+  for (const item of doc.outbound || []) {
+    if (!item.inMap || seenOut.has(item.target)) continue;
+    seenOut.add(item.target);
+    outbound.push(item);
+  }
+  return { inbound, outbound };
+}
+
+function renderCiteGraph(doc) {
+  const box = $("cite-graph");
+  box.replaceChildren();
+  if (!doc) {
+    box.textContent = "打开一份文档后显示引用图。";
+    return;
+  }
+  const { inbound, outbound } = uniqueNeighbors(doc);
+  const left = inbound.slice(0, 12);
+  const right = outbound.slice(0, 12);
+  const rowH = 28;
+  const height = Math.max(180, 40 + Math.max(left.length, right.length, 1) * rowH);
+  const width = 640;
+  const svg = svgEl("svg", { width: String(width), height: String(height) });
+
+  function node(x, y, label, path, current) {
+    const g = svgEl("g", { class: `node${current ? " current" : ""}` });
+    g.append(svgEl("rect", { x: String(x), y: String(y), width: "170", height: "22", rx: "4" }));
+    const text = svgEl("text", { x: String(x + 6), y: String(y + 15) });
+    text.textContent = label.length > 24 ? label.slice(0, 23) + "…" : label;
+    g.append(text);
+    if (path) g.addEventListener("click", () => openDoc(path));
+    svg.append(g);
+    return { x, y };
+  }
+
+  const cy = height / 2 - 11;
+  node(235, cy, doc.path.split("/").pop(), doc.path, true);
+
+  left.forEach((item, i) => {
+    const y = 16 + i * rowH;
+    node(12, y, item.from.split("/").pop(), item.from, false);
+    const order = item.relation && item.relation !== "reference";
+    const line = svgEl("line", {
+      x1: "182",
+      y1: String(y + 11),
+      x2: "235",
+      y2: String(cy + 11),
+      class: order ? "edge-order" : "edge-ref",
+    });
+    line.addEventListener("click", () => openDoc(item.from));
+    svg.append(line);
+  });
+
+  right.forEach((item, i) => {
+    const y = 16 + i * rowH;
+    node(458, y, item.target.split("/").pop(), item.target, false);
+    const order = item.relation && item.relation !== "reference";
+    const line = svgEl("line", {
+      x1: "405",
+      y1: String(cy + 11),
+      x2: "458",
+      y2: String(y + 11),
+      class: order ? "edge-order" : "edge-ref",
+    });
+    line.addEventListener("click", () => openDoc(item.target));
+    svg.append(line);
+  });
+
+  if (inbound.length > 12 || outbound.length > 12) {
+    const note = svgEl("text", { x: "12", y: String(height - 8) });
+    note.setAttribute("font-size", "11");
+    note.textContent = `图中各显示最多 12 个邻居。入站 ${inbound.length}，出站 ${outbound.length}。`;
+    svg.append(note);
+  }
+  box.append(svg);
 }
 
 function folderTree(paths) {
-  const root = { name: "", path: "", children: new Map(), files: [] };
+  const root = { name: "", children: new Map(), files: [] };
   for (const path of paths) {
     const parts = path.split("/");
     let node = root;
-    let acc = "";
     for (let i = 0; i < parts.length - 1; i++) {
       const part = parts[i];
-      acc = acc ? `${acc}/${part}` : part;
-      if (!node.children.has(part)) {
-        node.children.set(part, { name: part, path: acc, children: new Map(), files: [] });
-      }
+      if (!node.children.has(part)) node.children.set(part, { name: part, children: new Map(), files: [] });
       node = node.children.get(part);
     }
     node.files.push(path);
@@ -88,82 +254,22 @@ function folderTree(paths) {
   return root;
 }
 
-function pairSortKey(path) {
-  if (path.endsWith(".zh.md")) return path.slice(0, -6) + ".md.1";
-  if (path.endsWith(".md")) return path + ".0";
-  return path;
-}
-
 function matchesQuery(doc, q) {
   if (!q) return true;
-  const hay = `${doc.path} ${doc.title} ${doc.kind}`.toLowerCase();
-  return hay.includes(q);
+  return `${doc.path} ${doc.title} ${doc.kind}`.toLowerCase().includes(q);
 }
 
-function fileGroups(files, q) {
-  const docs = files.map((p) => state.byPath.get(p)).filter(Boolean);
-  const visible = new Set();
-  for (const doc of docs) {
-    if (matchesQuery(doc, q) || (doc.pairOf && matchesQuery(state.byPath.get(doc.pairOf) || {}, q))) {
-      visible.add(doc.path);
-      if (doc.pairOf) visible.add(doc.pairOf);
-    }
-  }
-  const ordered = docs
-    .filter((d) => visible.has(d.path))
-    .sort((a, b) => pairSortKey(a.path).localeCompare(pairSortKey(b.path)));
-  const groups = [];
-  const used = new Set();
-  for (const doc of ordered) {
-    if (used.has(doc.path)) continue;
-    const pair = doc.pairOf ? ordered.find((d) => d.path === doc.pairOf) : null;
-    if (pair) {
-      const english = doc.lang === "zh" ? pair : doc;
-      const chinese = doc.lang === "zh" ? doc : pair;
-      groups.push([english, chinese]);
-      used.add(english.path);
-      used.add(chinese.path);
-    } else {
-      groups.push([doc]);
-      used.add(doc.path);
-    }
-  }
-  return groups;
-}
-
-function makeFileButton(doc) {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = doc.kind === "alias" ? "alias-link" : doc.lang === "zh" ? "doc-link zh-link" : "doc-link";
-  btn.dataset.path = doc.path;
-  const tag = document.createElement("span");
-  tag.className = "lang-tag";
-  tag.textContent = doc.kind === "alias" ? "别名" : doc.lang === "zh" ? "中文" : "英文";
-  btn.append(tag);
-  btn.append(doc.path.split("/").pop());
-  if (doc.bodyNote === "archived-excerpt") {
-    const badge = document.createElement("span");
-    badge.className = "badge";
-    badge.textContent = "摘要正文";
-    btn.append(badge);
-  }
-  btn.addEventListener("click", () => openDoc(doc.kind === "alias" ? doc.aliasOf : doc.path, doc.path));
-  return btn;
-}
-
-function renderTreeNode(node, q) {
+function renderTreeNode(node, q, parentPath) {
   const wrap = document.createElement("div");
-  const childFolders = [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name));
-
-  for (const child of childFolders) {
-    const rendered = renderTreeNode(child, q);
+  for (const child of [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    const childPath = parentPath ? `${parentPath}/${child.name}` : child.name;
+    const rendered = renderTreeNode(child, q, childPath);
     if (!rendered) continue;
     const details = document.createElement("details");
     details.className = "folder";
-    details.dataset.folder = child.path;
-    details.open = Boolean(q);
+    details.open = Boolean(q) || (state.current && state.current.startsWith(childPath + "/"));
     const summary = document.createElement("summary");
-    summary.textContent = FOLDER_LABEL[child.name] || `${child.name}/`;
+    summary.textContent = (FOLDER_LABEL[child.name] || child.name) + "/";
     details.append(summary);
     const kids = document.createElement("div");
     kids.className = "children";
@@ -171,54 +277,37 @@ function renderTreeNode(node, q) {
     details.append(kids);
     wrap.append(details);
   }
-
-  for (const group of fileGroups(node.files, q)) {
-    if (group.length === 2) {
-      const box = document.createElement("div");
-      box.className = "pair-group";
-      box.dataset.pair = group[0].path;
-      box.append(makeFileButton(group[0]), makeFileButton(group[1]));
-      wrap.append(box);
-    } else {
-      wrap.append(makeFileButton(group[0]));
+  const files = node.files.map((p) => state.byPath.get(p)).filter((d) => matchesQuery(d, q)).sort((a, b) => a.path.localeCompare(b.path));
+  for (const doc of files) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = doc.kind === "alias" ? "alias-link" : "doc-link";
+    btn.dataset.path = doc.path;
+    btn.textContent = doc.path.split("/").pop();
+    if (doc.bodyNote === "archived-excerpt") {
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = "摘要正文";
+      btn.append(badge);
     }
+    btn.addEventListener("click", () => openDoc(doc.kind === "alias" ? doc.aliasOf : doc.path, doc.path));
+    wrap.append(btn);
   }
-
-  if (!wrap.childNodes.length) return null;
-  return wrap;
+  return wrap.childNodes.length ? wrap : null;
 }
 
 function renderTree() {
   const q = $("tree-search").value.trim().toLowerCase();
-  const paths = state.catalog.docs.map((d) => d.path);
-  const tree = folderTree(paths);
   const nav = $("tree");
   nav.replaceChildren();
-  const rendered = renderTreeNode(tree, q);
+  const rendered = renderTreeNode(folderTree(state.catalog.docs.map((d) => d.path)), q, "");
   if (rendered) nav.append(rendered);
-  if (state.current) revealCurrent(state.current);
-}
-
-function revealCurrent(path) {
-  const parts = path.split("/");
-  let acc = "";
-  for (let i = 0; i < parts.length - 1; i++) {
-    acc = acc ? `${acc}/${parts[i]}` : parts[i];
-    const folder = document.querySelector(`details.folder[data-folder="${CSS.escape(acc)}"]`);
-    if (folder) folder.open = true;
-  }
-  markActive(path);
-  const current = document.querySelector(`.doc-link[data-path="${CSS.escape(path)}"], .alias-link[data-path="${CSS.escape(path)}"]`);
-  if (current) current.scrollIntoView({ block: "nearest" });
+  markActive(state.current);
 }
 
 function markActive(path) {
   for (const el of document.querySelectorAll(".doc-link, .alias-link")) {
     el.classList.toggle("active", el.dataset.path === path);
-  }
-  for (const box of document.querySelectorAll(".pair-group")) {
-    const paths = [...box.querySelectorAll("[data-path]")].map((el) => el.dataset.path);
-    box.classList.toggle("current-pair", paths.includes(path));
   }
 }
 
@@ -230,30 +319,35 @@ function resolveTarget(fromPath, href) {
   const hit = (doc?.outbound || []).find((item) => item.href === href || item.href.split("#")[0] === clean);
   if (hit) {
     if (hit.inMap) return { type: "map", path: hit.target, relation: hit.relation || "reference" };
-    return { type: "offmap", path: hit.target, href, relation: hit.relation || "reference" };
+    return { type: "offmap", path: hit.target };
   }
-  return { type: "offmap", path: clean, href, relation: "reference" };
+  const joined = clean.startsWith("/")
+    ? clean.slice(1)
+    : clean.split("/").reduce((acc, part) => {
+        if (part === "..") return acc.split("/").slice(0, -1).join("/");
+        if (part === "." || part === "") return acc;
+        return acc ? `${acc}/${part}` : part;
+      }, folderOf(fromPath));
+  if (state.byPath.has(joined)) return { type: "map", path: joined, relation: "reference" };
+  return { type: "offmap", path: joined || clean };
 }
 
 function stripOrFenceFrontmatter(text) {
   if (!text.startsWith("---\n")) return text;
   const end = text.indexOf("\n---\n", 4);
   if (end === -1) return text;
-  const fm = text.slice(4, end);
-  const rest = text.slice(end + 5);
-  return "```yaml\n" + fm + "\n```\n\n" + rest;
+  return "```yaml\n" + text.slice(4, end) + "\n```\n\n" + text.slice(end + 5);
 }
 
 function renderMarkdown(path, text) {
-  const html = marked.parse(stripOrFenceFrontmatter(text), { mangle: false, headerIds: true });
   const box = $("doc-content");
-  box.innerHTML = html;
+  box.innerHTML = marked.parse(stripOrFenceFrontmatter(text), { mangle: false, headerIds: true });
   for (const a of box.querySelectorAll("a")) {
     const href = a.getAttribute("href") || "";
     const resolved = resolveTarget(path, href);
     if (resolved.type === "map") {
       a.classList.add(`cite-${resolved.relation || "reference"}`);
-      a.title = `${REL_LABEL[resolved.relation] || "普通引用"} · ${folderOf(resolved.path)} · ${resolved.path}`;
+      a.title = `${REL_LABEL[resolved.relation] || "普通引用"} · ${resolved.path}`;
       a.addEventListener("click", (ev) => {
         ev.preventDefault();
         openDoc(resolved.path);
@@ -264,67 +358,71 @@ function renderMarkdown(path, text) {
     } else if (resolved.type === "offmap") {
       a.classList.add("out-of-map");
       a.title = `不在本地图收录范围：${resolved.path}`;
-      a.addEventListener("click", (ev) => {
-        ev.preventDefault();
-      });
+      a.addEventListener("click", (ev) => ev.preventDefault());
     }
   }
 }
 
-function relationBadge(relation) {
-  const span = document.createElement("span");
-  span.className = `rel rel-${relation || "reference"}`;
-  span.textContent = REL_LABEL[relation] || REL_LABEL.reference;
-  return span;
-}
+async function showContent(doc) {
+  const toggle = document.querySelector(".view-toggle");
+  const note = $("translation-note");
+  const isZhPage = doc.path.endsWith(".zh.md");
+  const counterpart = doc.pairOf && doc.pairOf.endsWith(".zh.md") ? state.byPath.get(doc.pairOf) : null;
+  const needsTranslation = !isZhPage && !counterpart && doc.translationFile;
 
-function fillCiteList(list, items, direction) {
-  list.replaceChildren();
-  const seen = new Set();
-  for (const item of items) {
-    const key = direction === "out" ? `${item.target}|${item.label}` : item.from;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const li = document.createElement("li");
-    const targetPath = direction === "out" ? item.target : item.from;
-    const inMap = direction === "out" ? item.inMap : true;
-    if (inMap) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.append(relationBadge(item.relation));
-      btn.append(direction === "out" ? `${item.label} → ${item.target}` : item.from);
-      const meta = document.createElement("span");
-      meta.className = "cite-meta";
-      meta.textContent = `文件夹：${folderOf(targetPath)}`;
-      btn.append(meta);
-      btn.addEventListener("click", () => openDoc(targetPath));
-      li.append(btn);
+  if (isZhPage) {
+    toggle.hidden = true;
+    note.hidden = false;
+    note.textContent = `以下直接显示仓库中的中文对照文件 ${doc.path}，未经重新翻译。`;
+    const res = await fetch(`data/content/${doc.contentFile}`);
+    renderMarkdown(doc.path, await res.text());
+    return;
+  }
+
+  if (counterpart) {
+    toggle.hidden = false;
+    const showEnglish = state.view === "english";
+    $("show-translation").textContent = "中文对照";
+    $("show-english").textContent = "英文原文";
+    $("show-translation").classList.toggle("active", !showEnglish);
+    $("show-english").classList.toggle("active", showEnglish);
+    note.hidden = false;
+    if (showEnglish) {
+      note.textContent = `以下是 ${doc.path} 的英文原文。`;
+      const res = await fetch(`data/content/${doc.contentFile}`);
+      renderMarkdown(doc.path, await res.text());
     } else {
-      const span = document.createElement("span");
-      span.className = "plain";
-      span.append(relationBadge(item.relation));
-      span.append(`${item.label} → ${item.target}（地图外）`);
-      const meta = document.createElement("span");
-      meta.className = "cite-meta";
-      meta.textContent = `文件夹：${folderOf(item.target)}`;
-      span.append(meta);
-      li.append(span);
+      note.textContent = `该文档在仓库中有中文对照。以下直接显示 ${counterpart.path}，未经重新翻译。`;
+      const res = await fetch(`data/content/${counterpart.contentFile}`);
+      renderMarkdown(counterpart.path, await res.text());
     }
-    list.append(li);
+    return;
   }
-  if (!list.childNodes.length) {
-    const li = document.createElement("li");
-    li.className = "plain";
-    li.textContent = direction === "out" ? "没有解析到出站文档链接。" : "地图内暂无入站链接。";
-    list.append(li);
-  }
-}
 
-function renderRefs(doc) {
-  fillCiteList($("outbound"), doc.outbound || [], "out");
-  fillCiteList($("inbound"), doc.inbound || [], "in");
-  fillCiteList($("outbound-main"), doc.outbound || [], "out");
-  fillCiteList($("inbound-main"), doc.inbound || [], "in");
+  if (needsTranslation) {
+    toggle.hidden = false;
+    const showEnglish = state.view === "english";
+    $("show-translation").textContent = "中文译文";
+    $("show-english").textContent = "英文原文";
+    $("show-translation").classList.toggle("active", !showEnglish);
+    $("show-english").classList.toggle("active", showEnglish);
+    note.hidden = false;
+    if (showEnglish) {
+      note.textContent = `以下是 ${doc.path} 的英文原文。`;
+      const res = await fetch(`data/content/${doc.contentFile}`);
+      renderMarkdown(doc.path, await res.text());
+    } else {
+      note.textContent = `以下是英文文档 ${doc.path} 的中文译文，不是仓库中的源文件。`;
+      const res = await fetch(`data/translations/${doc.translationFile}`);
+      renderMarkdown(doc.path, await res.text());
+    }
+    return;
+  }
+
+  toggle.hidden = true;
+  note.hidden = true;
+  const res = await fetch(`data/content/${doc.contentFile}`);
+  renderMarkdown(doc.path, await res.text());
 }
 
 async function openDoc(path, highlightPath) {
@@ -333,19 +431,20 @@ async function openDoc(path, highlightPath) {
   const canonical = doc.kind === "alias" ? state.byPath.get(doc.aliasOf) : doc;
   if (!canonical) return;
   state.current = highlightPath || canonical.path;
+  state.folderPath = folderOf(canonical.path);
+  state.view = "translation";
   $("empty-state").hidden = true;
   $("doc-view").hidden = false;
   $("doc-path").textContent = canonical.path + (doc.kind === "alias" ? `（由 ${doc.path} 打开）` : "");
   $("doc-title").textContent = canonical.title;
-  const kindLabel = KIND_LABEL[canonical.kind] || canonical.kind;
-  $("doc-kind").textContent = `${kindLabel} · 所在文件夹：${folderOf(canonical.path)}` + (canonical.lang === "zh" ? " · 中文原文" : " · 英文原文");
+  $("doc-kind").textContent = `${KIND_LABEL[canonical.kind] || canonical.kind} · 文件夹：${folderOf(canonical.path) || "仓库根目录"}`;
   const pair = $("pair-switch");
   if (canonical.pairOf && state.byPath.has(canonical.pairOf)) {
     pair.hidden = false;
     pair.replaceChildren();
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.textContent = canonical.lang === "zh" ? `打开英文页 ${canonical.pairOf}` : `打开中文页 ${canonical.pairOf}`;
+    btn.textContent = canonical.path.endsWith(".zh.md") ? `打开英文页 ${canonical.pairOf}` : `打开中文对照 ${canonical.pairOf}`;
     btn.addEventListener("click", () => openDoc(canonical.pairOf));
     pair.append(btn);
   } else {
@@ -355,26 +454,20 @@ async function openDoc(path, highlightPath) {
   const note = $("doc-body-note");
   if (canonical.bodyNote === "archived-excerpt") {
     note.hidden = false;
-    note.textContent = "归档正文未全文收录。此处显示从该文件摘出的标题、状态和问题摘要。被地图内文档引用的归档笔记会打开全文。";
+    note.textContent = "归档正文未全文收录。此处显示从该文件摘出的标题、状态和问题摘要。";
   } else if (canonical.bodyNote === "archived-cited-full") {
     note.hidden = false;
-    note.textContent = "这是被地图内文档引用的归档笔记，因此收录全文。归档文本仍是冻结历史，不是现行权威。";
+    note.textContent = "这是被地图内文档引用的归档笔记，因此收录全文。归档文本仍是冻结历史。";
   } else {
     note.hidden = true;
-    note.textContent = "";
   }
   $("doc-summary").textContent = canonical.summary;
-  renderRefs(canonical);
   history.replaceState(null, "", `#${encodeURIComponent(canonical.path)}`);
-  revealCurrent(state.current);
-
-  if (canonical.contentFile) {
-    const res = await fetch(`data/content/${canonical.contentFile}`);
-    const text = await res.text();
-    renderMarkdown(canonical.path, text);
-  } else {
-    $("doc-content").textContent = "";
-  }
+  markActive(state.current);
+  renderFolderGraph();
+  renderCiteGraph(canonical);
+  renderTree();
+  if (canonical.contentFile) await showContent(canonical);
 }
 
 function renderMeta() {
@@ -384,10 +477,10 @@ function renderMeta() {
     <div><dt>仓库</dt><dd><a href="${s.repo}" target="_blank" rel="noreferrer">${s.repo.replace("https://github.com/", "")}</a></dd></div>
     <div><dt>提交</dt><dd>${s.commit}</dd></div>
     <div><dt>时间</dt><dd>${s.commitTime}</dd></div>
-    <div><dt>文档</dt><dd>${c.documents} 份，其中中文 ${c.chineseDocuments || 0}，归档英文 ${c.archivedTotal}（全文 ${c.archivedFull} / 摘录 ${c.archivedExcerpt}）</dd></div>
+    <div><dt>文档</dt><dd>${c.documents} 份，其中中文对照 ${c.chineseDocuments || 0}，无对照译文 ${c.translations || 0}</dd></div>
   `;
   $("scope-note").textContent =
-    `归档策略：展示完整归档树（英文 ${c.archivedTotal} 篇及其中文对照）。被地图内文档引用的归档笔记打开全文；其余打开时只显示从该文件摘出的标题、状态和问题摘要。未纳入：snapshots/session/ 下的夹具 AGENTS.md；产品用户手册、生成目录、upgrade guide、persistence catalog；其余大多数包 README。没有中文对照的指令文件保持英文。`;
+    `有仓库中文对照的文档直接显示该 .zh.md 文件。没有中文对照的文档显示标明为译文的中文，并可查看英文原文。归档树展示 ${c.archivedTotal} 篇英文笔记及其已有中文对照；被引用的归档笔记打开全文，其余只显示摘录。未纳入产品用户手册、生成目录和大多数包 README。`;
 }
 
 async function boot() {
@@ -395,14 +488,20 @@ async function boot() {
   state.catalog = await res.json();
   for (const doc of state.catalog.docs) state.byPath.set(doc.path, doc);
   renderMeta();
-  $("tree-search").addEventListener("input", renderTree);
-  $("expand-current").addEventListener("click", () => {
-    if (state.current) revealCurrent(state.current);
-  });
-  $("collapse-all").addEventListener("click", () => {
-    for (const folder of document.querySelectorAll("details.folder")) folder.open = false;
-  });
+  renderFolderGraph();
+  renderCiteGraph(null);
   renderTree();
+  $("tree-search").addEventListener("input", renderTree);
+  $("show-translation").addEventListener("click", async () => {
+    state.view = "translation";
+    const doc = state.byPath.get(state.current);
+    if (doc) await showContent(doc.kind === "alias" ? state.byPath.get(doc.aliasOf) : doc);
+  });
+  $("show-english").addEventListener("click", async () => {
+    state.view = "english";
+    const doc = state.byPath.get(state.current);
+    if (doc) await showContent(doc.kind === "alias" ? state.byPath.get(doc.aliasOf) : doc);
+  });
   const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
   if (hash && state.byPath.has(hash)) openDoc(hash);
   else openDoc("AGENTS.md");

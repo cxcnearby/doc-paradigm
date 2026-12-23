@@ -11,30 +11,37 @@
   <header class="top">
     <div>
       <h1>DeepSeek Harness 文档体系地图</h1>
-      <p class="lede">研究对象是这个仓库如何用文档约束改代码、改文档的编码代理。页面按文件夹展示约束与项目开发文档，并标出文内的阅读、遵循与链接关系。</p>
-      <p class="lang-note" id="lang-note">与代理的交互主要以英文进行；本页用中文呈现，便于读者理解。源文档保持原文，不改写正文。</p>
+      <p class="lede">研究对象是这个仓库如何用文档约束改代码、改文档的编码代理。页面用图形展示文件夹结构和引用关系。</p>
+      <p class="lang-note" id="lang-note">与代理的交互主要以英文进行；本页用中文呈现，便于读者理解。</p>
     </div>
     <dl class="meta" id="specimen-meta"></dl>
   </header>
 
   <p class="scope" id="scope-note"></p>
 
+  <section class="graphics">
+    <div class="graphic-card">
+      <h2>文件夹结构</h2>
+      <p class="hint">方框表示文件夹。点击文件夹进入下一层，点击文件打开文档。</p>
+      <div id="folder-graph" class="graph"></div>
+    </div>
+    <div class="graphic-card">
+      <h2>引用关系</h2>
+      <p class="hint">左侧是指向当前文档的文件，右侧是当前文档指向的文件。实线偏红表示阅读或遵循指令，灰线表示普通引用。点击节点打开该文档。</p>
+      <div id="cite-graph" class="graph"></div>
+    </div>
+  </section>
+
   <div class="layout">
     <aside class="tree-pane">
-      <div class="tree-toolbar">
-        <label class="search-label" for="tree-search">筛选路径或标题</label>
-        <input id="tree-search" type="search" placeholder="例如 AGENTS.md、notes、skill" autocomplete="off">
-        <div class="tree-actions">
-          <button type="button" id="expand-current">展开当前路径</button>
-          <button type="button" id="collapse-all">全部折叠</button>
-        </div>
-      </div>
+      <label class="search-label" for="tree-search">筛选路径或标题</label>
+      <input id="tree-search" type="search" placeholder="例如 AGENTS.md、notes、skill" autocomplete="off">
       <nav id="tree" aria-label="文档文件夹"></nav>
     </aside>
 
     <main class="doc-pane">
       <div id="empty-state" class="empty">
-        <p>从左侧文件夹打开一份文档。点击文中的地图内链接，或引用列表中的目标，会跳到对应文档。</p>
+        <p>从文件夹图或左侧列表打开一份文档。有仓库中文对照的文档直接显示该中文文件；没有对照的文档显示标明为译文的中文，并可查看英文原文。</p>
       </div>
       <article id="doc-view" hidden>
         <header class="doc-head">
@@ -48,40 +55,19 @@
           <h3 id="summary-heading">中文摘要</h3>
           <div id="doc-summary"></div>
         </section>
-        <section class="cites" aria-labelledby="cites-heading">
-          <h3 id="cites-heading">本文的引用关系</h3>
-          <p class="hint">出站是本文指向的文档；入站是指向本文的文档。文件夹、关系类型和是否在地图内都会标出。</p>
-          <div class="cite-grid">
-            <div>
-              <h4>出站引用</h4>
-              <ul id="outbound-main"></ul>
-            </div>
-            <div>
-              <h4>入站引用</h4>
-              <ul id="inbound-main"></ul>
+        <section class="content" aria-labelledby="content-heading">
+          <div class="content-toolbar">
+            <h3 id="content-heading">文档内容</h3>
+            <div class="view-toggle">
+              <button type="button" id="show-translation" class="active">中文译文</button>
+              <button type="button" id="show-english">英文原文</button>
             </div>
           </div>
-        </section>
-        <section class="content" aria-labelledby="content-heading">
-          <h3 id="content-heading">文档内容（原文）</h3>
-          <p class="hint">正文中的地图内链接可点击。标有「阅读」或「遵循」的链接，是原文用 Read / follow / 阅读 / 遵循 写出的指令。</p>
+          <p class="translation-note" id="translation-note"></p>
           <div id="doc-content" class="markdown"></div>
         </section>
       </article>
     </main>
-
-    <aside class="refs-pane">
-      <section>
-        <h3>出站引用</h3>
-        <p class="hint">本文要求阅读、遵循，或普通链接到的目标。</p>
-        <ul id="outbound"></ul>
-      </section>
-      <section>
-        <h3>入站引用</h3>
-        <p class="hint">地图内其他文档指向本文的链接。</p>
-        <ul id="inbound"></ul>
-      </section>
-    </aside>
   </div>
 
   <script src="vendor/marked.min.js"></script>

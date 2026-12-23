@@ -7,10 +7,8 @@
   --accent: #8a3b12;
   --accent-soft: #f3e4d6;
   --link: #0b4f8a;
-  --ok: #1f5b3a;
   --warn: #7a4b00;
-  --zh: #0f5c45;
-  --order: #8a3b12;
+  --order: #9a3412;
   --mono: "IBM Plex Mono", "SFMono-Regular", ui-monospace, monospace;
   --sans: "Source Sans 3", "Segoe UI", sans-serif;
 }
@@ -52,21 +50,47 @@ body { min-height: 100vh; }
   line-height: 1.45;
 }
 
+.graphics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.graphic-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px 12px;
+  min-width: 0;
+}
+.graphic-card h2 { margin: 0 0 4px; font-size: 1rem; }
+.graph {
+  overflow: auto;
+  min-height: 220px;
+  max-height: 340px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.graph svg { display: block; }
+.graph .node { cursor: pointer; }
+.graph .node rect { fill: #f7f1e6; stroke: #cbbba4; }
+.graph .node.folder rect { fill: #eef3f8; stroke: #9bb6d4; }
+.graph .node.current rect { fill: #d9e7f6; stroke: #0b4f8a; stroke-width: 2; }
+.graph .node text { font-size: 11px; fill: #1d1a16; }
+.graph .edge-order { stroke: #9a3412; stroke-width: 1.6; }
+.graph .edge-ref { stroke: #9a9286; stroke-width: 1.2; }
+.graph .crumb { cursor: pointer; fill: #0b4f8a; font-size: 12px; }
+
 .layout {
   display: grid;
-  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) minmax(240px, 300px);
-  min-height: calc(100vh - 190px);
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  min-height: 50vh;
 }
-
-.tree-pane, .refs-pane, .doc-pane {
-  background: var(--panel);
-  min-height: 0;
-}
-.tree-pane, .refs-pane { border-right: 1px solid var(--line); overflow: auto; }
-.refs-pane { border-right: 0; border-left: 1px solid var(--line); padding: 16px; }
+.tree-pane, .doc-pane { background: var(--panel); min-height: 0; }
+.tree-pane { border-right: 1px solid var(--line); overflow: auto; }
 .doc-pane { overflow: auto; padding: 18px 22px 40px; }
 
-.tree-toolbar { position: sticky; top: 0; background: var(--panel); z-index: 1; padding-bottom: 6px; }
 .search-label { display: block; padding: 12px 12px 4px; font-size: 0.8rem; color: var(--muted); }
 #tree-search {
   width: calc(100% - 24px);
@@ -76,49 +100,15 @@ body { min-height: 100vh; }
   border-radius: 6px;
   font: inherit;
 }
-.tree-actions { display: flex; gap: 6px; padding: 0 12px 8px; }
-.tree-actions button {
-  border: 1px solid var(--line);
-  background: #f7f1e6;
-  border-radius: 6px;
-  padding: 4px 8px;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.8rem;
-}
-
 #tree { padding: 0 8px 24px; font-size: 0.9rem; }
 .folder { margin: 2px 0; }
 .folder > summary {
   cursor: pointer;
   padding: 4px 6px;
   border-radius: 4px;
-  color: var(--ink);
   font-weight: 600;
-  list-style: none;
 }
-.folder > summary::-webkit-details-marker { display: none; }
-.folder > summary::before {
-  content: "▸";
-  display: inline-block;
-  width: 1em;
-  color: var(--muted);
-}
-.folder[open] > summary::before { content: "▾"; }
-.folder > summary:hover { background: #efe8dc; }
-.folder .children {
-  margin-left: 8px;
-  border-left: 2px solid #e4dccf;
-  padding-left: 8px;
-}
-.pair-group {
-  margin: 3px 0 6px;
-  padding: 3px;
-  border: 1px solid #e4dccf;
-  border-radius: 6px;
-  background: #fbf7f0;
-}
-.pair-group.current-pair { border-color: #9bb6d4; background: #eef4fb; }
+.folder .children { margin-left: 8px; border-left: 2px solid #e4dccf; padding-left: 8px; }
 .doc-link, .alias-link {
   display: block;
   width: 100%;
@@ -136,30 +126,7 @@ body { min-height: 100vh; }
   font-weight: 700;
 }
 .alias-link { color: var(--muted); font-style: italic; }
-.zh-link { color: var(--zh); }
-.lang-tag {
-  display: inline-block;
-  margin-right: 4px;
-  font-size: 0.7rem;
-  color: var(--muted);
-  font-weight: 600;
-}
-.pair-switch { margin: 0 0 10px; }
-.pair-switch button {
-  border: 1px solid var(--line);
-  background: #eef6f1;
-  color: var(--zh);
-  border-radius: 6px;
-  padding: 4px 8px;
-  cursor: pointer;
-  font: inherit;
-}
-.badge {
-  display: inline-block;
-  margin-left: 4px;
-  font-size: 0.7rem;
-  color: var(--warn);
-}
+.badge { display: inline-block; margin-left: 4px; font-size: 0.7rem; color: var(--warn); }
 
 .empty { color: var(--muted); padding: 24px 8px; }
 .doc-head .path { margin: 0; font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
@@ -167,81 +134,54 @@ body { min-height: 100vh; }
 .kind, .body-note { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; }
 .body-note { color: var(--warn); }
 
-.summary, .content, .cites {
+.summary, .content {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px 14px;
   margin: 14px 0;
   background: #fff;
 }
-.summary h3, .content h3, .cites h3, .refs-pane h3 { margin: 0 0 8px; font-size: 0.95rem; }
-.cites h4 { margin: 0 0 6px; font-size: 0.88rem; }
+.summary h3, .content h3 { margin: 0; font-size: 0.95rem; }
 #doc-summary { white-space: pre-wrap; line-height: 1.5; }
-.cite-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.content-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.view-toggle button {
+  border: 1px solid var(--line);
+  background: #f7f1e6;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.view-toggle button.active { background: #d9e7f6; border-color: #9bb6d4; font-weight: 700; }
+.pair-switch { margin: 0 0 10px; }
+.pair-switch button {
+  border: 1px solid var(--line);
+  background: #eef6f1;
+  color: #0f5c45;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.translation-note {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  background: #eef6f1;
+  border-left: 3px solid #0f5c45;
+  color: #0f3d2e;
+}
 
 .markdown { line-height: 1.55; }
-.markdown h1, .markdown h2, .markdown h3 { line-height: 1.3; }
-.markdown pre {
-  overflow: auto;
-  background: #f6f3ee;
-  padding: 10px;
-  border-radius: 6px;
-}
+.markdown pre { overflow: auto; background: #f6f3ee; padding: 10px; border-radius: 6px; }
 .markdown code { font-family: var(--mono); font-size: 0.86em; }
 .markdown table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 .markdown th, .markdown td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
 .markdown a { color: var(--link); }
 .markdown a.out-of-map { color: var(--muted); }
-.markdown a.cite-read, .markdown a.cite-follow, .markdown a.cite-read-follow {
-  font-weight: 700;
-  text-decoration-thickness: 2px;
-}
-.markdown a.cite-read::after,
-.markdown a.cite-follow::after,
-.markdown a.cite-read-follow::after {
-  margin-left: 4px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--order);
-}
-.markdown a.cite-read::after { content: "阅读"; }
-.markdown a.cite-follow::after { content: "遵循"; }
-.markdown a.cite-read-follow::after { content: "阅读并遵循"; }
-
-.refs-pane ul, .cites ul { list-style: none; padding: 0; margin: 0 0 18px; }
-.refs-pane li, .cites li { margin: 0 0 8px; }
-.cite-item, .refs-pane button, .cites button, .refs-pane .plain, .cites .plain {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: var(--link);
-  cursor: pointer;
-  font: inherit;
-}
-.refs-pane .plain, .cites .plain { color: var(--muted); cursor: default; }
-.cite-meta, .refs-pane .from, .cites .from {
-  display: block;
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-.rel {
-  display: inline-block;
-  margin-right: 6px;
-  padding: 0 5px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-.rel-read, .rel-follow, .rel-read-follow { background: #f3e4d6; color: var(--order); }
-.rel-reference { background: #ece7de; color: var(--muted); }
+.markdown a.cite-read, .markdown a.cite-follow, .markdown a.cite-read-follow { font-weight: 700; }
 .hint { margin: 0 0 8px; color: var(--muted); font-size: 0.8rem; }
 
-@media (max-width: 1100px) {
-  .layout { grid-template-columns: 1fr; }
-  .tree-pane, .refs-pane { max-height: 280px; border: 0; border-bottom: 1px solid var(--line); }
-  .cite-grid { grid-template-columns: 1fr; }
+@media (max-width: 980px) {
+  .graphics, .layout { grid-template-columns: 1fr; }
+  .tree-pane { max-height: 280px; border: 0; border-bottom: 1px solid var(--line); }
 }
