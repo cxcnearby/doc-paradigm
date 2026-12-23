@@ -116,9 +116,9 @@ Windows 打包/签名：[required reading](apps/desktop/windows-signing/README.m
 
 全部在 `strict: true` 和 `noImplicitAny` 下编译；每一个留下的 `any` 都要解释为什么无法收窄。每个模块和导出都有简洁 JSDoc，说明其非显然约定；函数式导出包含 `@param`/`@returns`，由 `verify-export-jsdoc` 强制。由继承声明的成员、插件协议槽位和构造函数，把文档留在声明它们的 Service Definition、协议或类上。
 
-注释和文档陈述完整约定和上下文，而不是推理过程记录。使用直接、具体的词语。不要使用隐喻。写下 `contract`、`boundary` 或 `shape` 之前，先问是否有更准确的词能指出对象：写 `response fields`、`JSON validation` 或 `ESM exports`，而不是 `response shape`、`validation boundary` 或 `module shape`。把 `contract` 留给前置条件、后置条件、不变式、兼容性承诺，以及调用方、被调用方、实现方、提供方、生产方或消费方所依赖的其他义务。保留字面意义上的进程、线路、安全、事务或生命周期边界。不要叙述控制流或测试，不要保留评审历史，也不要复述代码。保留行为、失败、时序、归属和安全使用事实；链接到理由。决策时使用 [dsh-prose-standard](.agents/skills/dsh-prose-standard/SKILL.md)。把可机械检查的不变式接入会执行的顶层门禁，并证明每条改过的验收路径都会拒绝一个无效用例。使用狭窄、有理由的例外，而不是全局关闭规则。
+注释和文档写完整约定和上下文，不要写成推理过程。使用直接、具体的词语。不要使用隐喻。写下 `contract`、`boundary` 或 `shape` 之前，先问是否有更准确的词能指出对象：写 `response fields`、`JSON validation` 或 `ESM exports`，而不是 `response shape`、`validation boundary` 或 `module shape`。把 `contract` 留给前置条件、后置条件、不变式、兼容性承诺，以及调用方、被调用方、实现方、提供方、生产方或消费方所依赖的其他义务。保留字面意义上的进程、线路、安全、事务或生命周期边界。不要叙述控制流或测试，不要保留评审历史，也不要复述代码。保留行为、失败、时序、归属和安全使用事实；链接到理由。决策时使用 [dsh-prose-standard](.agents/skills/dsh-prose-standard/SKILL.md)。把可机械检查的不变式接入会执行的顶层门禁，并证明每条改过的验收路径都会拒绝一个无效用例。使用狭窄、有理由的例外，而不是全局关闭规则。
 
-文档伴随每一次代码变更：同时更新受影响的 README 和 JSDoc 约定。常规双语工作遵循 [docs/AGENTS.md](docs/AGENTS.md)；只有用户明确调用时才可运行 `dsh-translate-docs`。现行状态散文、每段一个物理行、一事一处和词数预算都写在那里。
+文档伴随每一次代码变更：同时更新受影响的 README 和 JSDoc 约定。常规双语工作遵循 [docs/AGENTS.md](docs/AGENTS.md)；只有用户明确调用时才可运行 `dsh-translate-docs`。只写当前状态、每个段落只占一行、每个事实只写在一个地方，以及字数预算，都写在那里。
 
 ## 编辑这些指令
 

@@ -9,7 +9,7 @@
 [客户端组件规则](../../docs/defensive-patterns/client-components.md) 和 [Slots](../../docs/subsystems/slots.md) 拥有以下评审规则：窄注入、组件从不看见 `ctx`/React 上下文/手工订阅、禁止 ReactNode props、稳定的函数组件、存储边界、`useResource`、`useLayoutEffect`/effect 禁令、key 身份，以及共享层隔离。客户端特有的长期约束如下：
 
 1. **注册与 slot 命名：** 扩展位置（`<domain>.<entry>.<hole>`）使用 `ctx.slots.register({ name, children?, store?, inject? }, Component)`，可复用装配使用 `ctx.slots.registerFactory()`（[适用范围](ui-slots/README.md#reusable-component-factories)）。只有外壳渲染 `'root'`。`children` 既是声明也是授权：渲染未声明的 slot，或声明重复项，都会在加载时失败。
-2. **派生 props 与数据访问阶梯：** 组件 props 只能从五个派生份额取类型（`PropsRuntime<K>`、`PropsRenderSlots<S>`、`PropsRenderFactories`、`PropsStore<H>`、注入面；工厂使用 `Factory*PropsOf`），绝不要手写派生成员的类型。按以下顺序解析响应式数据：框架钩子（常驻席位 + provide/inject 绑定的 `use<Name>`）→ 已声明存储（`useStore`/`actions`）→ 注入回调 → 为新的框架扩展点向上请示。
+2. **派生 props 与数据访问阶梯：** 组件 props 只能从五个派生份额取类型（`PropsRuntime<K>`、`PropsRenderSlots<S>`、`PropsRenderFactories`、`PropsStore<H>`、注入面；工厂使用 `Factory*PropsOf`），绝不要手写派生成员的类型。按以下顺序解析响应式数据：框架钩子（固定提供的钩子，以及通过 provide/inject 绑定的 `use<Name>`）→ 已声明存储（`useStore`/`actions`）→ 注入回调 → 需要新的框架扩展点时再提出。
 3. **存储测试路径：** 导出 `createXXXStore()`，并在 `apply` 内实例化句柄（绝不要使用模块级句柄）。生产代码绝不在注册之外调用工厂或 `.create()`；单元测试直接调用 `.create()`，作为无需额外机制的路径。
 4. **跨领域值例外：** UI 领域共享 JSON 兼容数据和回调。已记录的例外：工具 `args` 可以携带惰性参数读取器（当观察到的答案变化时重新发布），以及瞬时的文件读取/文档预览载荷可以携带只读 `Uint8Array`（在 Worker 传输前复制，绝不持久化到布局或会话 JSON 中）。
 5. **可观察身份与重新发布：** 同时保持源对象身份（钩子绑定按源缓存）和未变化快照的引用身份稳定。谁重建了已发布的值，谁就在同一步骤通过同一源重新发布它；迟到的注册在注册过程中通知仍存活的消费方。
@@ -20,7 +20,7 @@ UI 插件包的 `/client` 入口是其公开浏览器 API，而不是便利再�
 
 1. **除 Cordis 加载所需之外不导出任何值：** `apply` / `inject`（以及存在时的 `Config`），加上仅被组件按类型消费的存储工厂（`ReturnType<typeof createXXXStore>`），以及共享类型。组件、纯辅助函数、常量和存储句柄保持内部；新增任何值导出都需要用户签字确认。`immediately` 插件包 `ui-slots`、`ui-primitives` 和 `ui-dockkit` 上的值导出是正在收缩的历史例外，不能当作先例。
 2. **同包测试直接导入内部实现**（`../src/client/...` 或 `./src/*`）。绝不要为了让测试通过编译而扩大公开 API。
-3. **功能插件 MUST NOT 在运行时导入或再导出另一个功能插件的值，并且 MUST NOT 声明 `dsh.client.external` 来获取它们。** 声明使用 `import type`，行为使用注入的 Cordis 服务，UI 使用 slot；两者都不适用时再向上请示。共享运行时代码只能放在狭窄的静态所有者中（`client/store` 或浏览器安全的 `util/` 包），绝不能放进 `ui-slots`、`ui-primitives` 或 `ui-dockkit` 的值导出；功能插件可以通过 `dsh.client.external` 请求一条 `packages/api/` 行，传输/生成的 API 装配保留其显式基础设施边。
+3. **功能插件 MUST NOT 在运行时导入或再导出另一个功能插件的值，并且 MUST NOT 声明 `dsh.client.external` 来获取它们。** 声明使用 `import type`，行为使用注入的 Cordis 服务，UI 使用 slot；两者都不适用时，再提出这个问题。共享运行时代码只能放在狭窄的静态所有者中（`client/store` 或浏览器安全的 `util/` 包），绝不能放进 `ui-slots`、`ui-primitives` 或 `ui-dockkit` 的值导出；功能插件可以通过 `dsh.client.external` 请求一条 `packages/api/` 行，传输/生成的 API 装配保留其显式基础设施边。
 
 ## 分层红线
 
