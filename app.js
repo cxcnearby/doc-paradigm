@@ -213,7 +213,15 @@ function renderMapTree(doc) {
       parent.kidRows = rowsFor(parent);
       depthRows = Math.max(depthRows, parent.kidRows.length);
       parent.kidRows.forEach((row, rowIndex) => {
-        placeRow(row, parent.x + nodeW / 2);
+        if (parent.depth === 0 && rowIndex > 0) {
+          let x = parent.kidRows[0][0].x;
+          for (const kid of row) {
+            kid.x = x;
+            x += nodeW + gapX;
+          }
+        } else {
+          placeRow(row, parent.x + nodeW / 2);
+        }
         for (const kid of row) kid.wrapRow = rowIndex;
       });
     }
@@ -248,48 +256,52 @@ function renderMapTree(doc) {
     rootNode.x = (left + right) / 2 - nodeW / 2;
   }
 
-  const width = Math.max(720, Math.max(...placed.map((node) => node.x)) + nodeW + padX);
+  const width = Math.max(720, Math.max(...placed.map((node) => node.x)) + nodeW + padX + 8);
   const lowest = Math.max(...placed.map((node) => node.y));
-  const citeLane = lowest + nodeH + 28;
-  const height = Math.max(300, citeLane + 32);
+  const citeLane = lowest + nodeH + 22;
+  const citationPairs = [];
+  if (doc) {
+    const { inbound, outbound } = uniqueNeighbors(citationSource(doc));
+    const seen = new Set();
+    const remember = (fromPath, toPath, relation) => {
+      const fromKey = visibleAnchor(fromPath, nodesByPath);
+      const toKey = visibleAnchor(toPath, nodesByPath);
+      if (!nodesByPath.has(fromKey) || !nodesByPath.has(toKey) || fromKey === toKey) return;
+      const order = Boolean(relation && relation !== "reference");
+      const key = `${fromKey}|${toKey}|${order ? "order" : "ref"}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      citationPairs.push({ fromPath, toPath, fromKey, toKey, order });
+    };
+    outbound.forEach((item) => remember(doc.path, item.target, item.relation));
+    inbound.forEach((item) => remember(item.from, doc.path, item.relation));
+  }
+  const height = Math.max(300, citeLane + citationPairs.length * 7 + 24);
   const svg = svgEl("svg", {
     width: String(width),
     height: String(height),
     role: "img",
   });
 
-  if (doc) {
-    const { inbound, outbound } = uniqueNeighbors(citationSource(doc));
-    const drawn = new Set();
-    const drawCite = (fromPath, toPath, relation) => {
-      const fromKey = visibleAnchor(fromPath, nodesByPath);
-      const toKey = visibleAnchor(toPath, nodesByPath);
-      const from = nodesByPath.get(fromKey);
-      const to = nodesByPath.get(toKey);
-      if (!from || !to || from === to) return;
-      const order = Boolean(relation && relation !== "reference");
-      const key = `${fromKey}|${toKey}|${order ? "order" : "ref"}`;
-      if (drawn.has(key)) return;
-      drawn.add(key);
-      const x1 = from.x + nodeW / 2;
-      const y1 = from.y + nodeH;
-      const x2 = to.x + nodeW / 2;
-      const y2 = to.y + nodeH;
-      const lane = citeLane + (drawn.size % 5) * 4;
-      const edge = svgEl("path", {
-        d: `M ${x1} ${y1} C ${x1} ${lane}, ${x2} ${lane}, ${x2} ${y2}`,
-        class: order ? "edge-order" : "edge-ref",
-        fill: "none",
-      });
-      const tip = svgEl("title");
-      tip.textContent = `${fromPath} → ${toPath}`;
-      edge.append(tip);
-      edge.addEventListener("click", () => openDoc(toPath));
-      svg.append(edge);
-    };
-    outbound.forEach((item) => drawCite(doc.path, item.target, item.relation));
-    inbound.forEach((item) => drawCite(item.from, doc.path, item.relation));
-  }
+  citationPairs.forEach((pair, index) => {
+    const from = nodesByPath.get(pair.fromKey);
+    const to = nodesByPath.get(pair.toKey);
+    const x1 = from.x + nodeW + 4;
+    const x2 = to.x + nodeW + 4;
+    const y1 = from.y + nodeH / 2;
+    const y2 = to.y + nodeH / 2;
+    const lane = citeLane + index * 7;
+    const edge = svgEl("path", {
+      d: `M ${from.x + nodeW} ${y1} H ${x1} V ${lane} H ${x2} V ${y2} H ${to.x + nodeW}`,
+      class: pair.order ? "edge-order" : "edge-ref",
+      fill: "none",
+    });
+    const tip = svgEl("title");
+    tip.textContent = `${pair.fromPath} → ${pair.toPath}`;
+    edge.append(tip);
+    edge.addEventListener("click", () => openDoc(pair.toPath));
+    svg.append(edge);
+  });
 
   for (const node of placed) {
     if (!node.kidRows.length) continue;
