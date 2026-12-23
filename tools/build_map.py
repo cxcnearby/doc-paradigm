@@ -223,18 +223,53 @@ def resolve_href(src: str, href: str) -> str | None:
     return joined
 
 
+READ_FOLLOW_RE = re.compile(
+    r"(?:Read and follow|read and follow|阅读并遵循|请阅读并遵循)",
+    re.I,
+)
+READ_RE = re.compile(r"(?:\bRead\b|\bread\b|请先阅读|请阅读|阅读)")
+FOLLOW_RE = re.compile(r"(?:\bFollow\b|\bfollow\b|遵循)")
+
+
+def classify_relation(window: str) -> str:
+    clause = re.split(r"[.;。；\n]", window)[-1][-90:]
+    if READ_FOLLOW_RE.search(clause):
+        return "read-follow"
+    if READ_RE.search(clause):
+        return "read"
+    if FOLLOW_RE.search(clause):
+        return "follow"
+    return "reference"
+
+
+def stronger_relation(current: str, incoming: str) -> str:
+    rank = {"reference": 0, "follow": 1, "read": 2, "read-follow": 3}
+    return incoming if rank.get(incoming, 0) > rank.get(current, 0) else current
+
+
 def extract_links(src: str, text: str) -> list[dict]:
     found = []
-    seen = set()
-    for label, href in LINK_RE.findall(text):
+    index = {}
+    for match in LINK_RE.finditer(text):
+        label = match.group(1).strip()
+        href = match.group(2).strip()
         target = resolve_href(src, href)
         if not target:
             continue
-        key = (target, label.strip())
-        if key in seen:
+        relation = classify_relation(text[: match.start()])
+        key = (target, label)
+        if key in index:
+            found[index[key]]["relation"] = stronger_relation(found[index[key]]["relation"], relation)
             continue
-        seen.add(key)
-        found.append({"label": label.strip(), "href": href.strip(), "target": target})
+        index[key] = len(found)
+        found.append(
+            {
+                "label": label,
+                "href": href,
+                "target": target,
+                "relation": relation,
+            }
+        )
     return found
 
 
@@ -485,10 +520,17 @@ def main() -> int:
                     "href": link["href"],
                     "target": target,
                     "inMap": in_map,
+                    "relation": link.get("relation", "reference"),
                 }
             )
             if in_map and target != path:
-                inbound[target].append({"from": path, "label": link["label"]})
+                inbound[target].append(
+                    {
+                        "from": path,
+                        "label": link["label"],
+                        "relation": link.get("relation", "reference"),
+                    }
+                )
 
         full_body = True
         body_note = None
