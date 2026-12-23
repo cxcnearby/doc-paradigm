@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepSeek Harness 文档体系地图</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>DeepSeek Harness 文档体系地图</h1>
+      <p class="lede">研究对象是这个仓库如何用文档约束改代码、改文档的编码代理。页面用一张根在上、向下分支的分类树同时展示文件夹结构和相互引用。</p>
+      <p class="lang-note" id="lang-note">与代理的交互主要以英文进行；本页用中文呈现，便于读者理解。</p>
+    </div>
+    <dl class="meta" id="specimen-meta"></dl>
+  </header>
+
+  <p class="scope" id="scope-note"></p>
+
+  <section class="graphics">
+    <div class="graphic-card">
+      <h2>文档结构与引用</h2>
+      <p class="hint">这是一张分类树：根在顶部，每个父节点在其子节点上方，同一父节点的子节点从左到右排在下一层，父子节点用曲线连接。图尽量排进页面宽度，避免横向滚动。文件夹名称保持原名。点击文件夹展开或折叠，点击文件打开文档。当前文档的引用画在同一张图上：红线表示阅读或遵循指令，蓝线表示普通引用，曲线绕开文件名。文件节点只显示文件名，位置由树上的文件夹表示。</p>
+      <div id="map-tree" class="graph"></div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <aside class="tree-pane">
+      <label class="search-label" for="tree-search">筛选路径或标题</label>
+      <input id="tree-search" type="search" placeholder="例如 AGENTS.md、notes、skill" autocomplete="off">
+      <nav id="tree" aria-label="文档文件夹"></nav>
+    </aside>
+
+    <main class="doc-pane">
+      <div id="empty-state" class="empty">
+        <p>从文件夹图或左侧列表打开一份英文文档。有仓库中文对照时默认显示该中文文件；没有对照时显示标明为译文的中文，并可查看英文原文。</p>
+      </div>
+      <article id="doc-view" hidden>
+        <header class="doc-head">
+          <p class="path" id="doc-path"></p>
+          <h2 id="doc-title"></h2>
+          <p class="kind" id="doc-kind"></p>
+          <p class="pair-switch" id="pair-switch" hidden></p>
+          <p class="body-note" id="doc-body-note" hidden></p>
+        </header>
+        <section class="summary" aria-labelledby="summary-heading">
+          <h3 id="summary-heading">中文摘要</h3>
+          <div id="doc-summary"></div>
+        </section>
+        <section class="content" aria-labelledby="content-heading">
+          <div class="content-toolbar">
+            <h3 id="content-heading">文档内容</h3>
+            <div class="view-toggle">
+              <button type="button" id="show-translation" class="active">中文译文</button>
+              <button type="button" id="show-english">英文原文</button>
+            </div>
+          </div>
+          <p class="translation-note" id="translation-note"></p>
+          <div id="doc-content" class="markdown"></div>
+        </section>
+      </article>
+    </main>
+  </div>
+
+  <script src="vendor/marked.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
